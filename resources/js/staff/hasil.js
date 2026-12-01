@@ -305,27 +305,89 @@ export function setConditionText(text) {
     }
 }
 
+let hasilEvidenceDataTransfer = new DataTransfer();
+
+function renderHasilPreviewGrid() {
+    const input = document.getElementById('evidence_file_input');
+    const grid = document.getElementById('preview_img_grid');
+    const box = document.getElementById('image_preview_box');
+    const dropzone = document.getElementById('dropzone_hasil');
+    if (dropzone) dropzone.style.borderColor = '#CBD5E1';
+
+    if (!grid || !box || !input) return;
+    if (!input.files || input.files.length === 0) {
+        grid.innerHTML = '';
+        box.style.display = 'none';
+        return;
+    }
+
+    grid.innerHTML = '';
+    Array.from(input.files).forEach((file, idx) => {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const item = document.createElement('div');
+            item.style.cssText = 'position: relative; border-radius: 8px; overflow: hidden; border: 1px solid #CBD5E1; background: #FFFFFF;';
+            const img = document.createElement('img');
+            img.src = e.target.result;
+            img.alt = file.name || 'Preview Bukti';
+            img.style.cssText = 'height: 110px; width: 130px; object-fit: cover; display: block;';
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.innerHTML = '&times;';
+            rm.title = 'Hapus foto ini';
+            rm.style.cssText = 'position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; border: none; background: rgba(15, 23, 42, 0.75); color: #FFFFFF; font-size: 13px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer;';
+            rm.onclick = function (ev) {
+                ev.stopPropagation();
+                const dt = new DataTransfer();
+                Array.from(input.files || []).forEach((f, i) => {
+                    if (i !== idx) dt.items.add(f);
+                });
+                hasilEvidenceDataTransfer = dt;
+                input.files = dt.files;
+                renderHasilPreviewGrid();
+            };
+            item.appendChild(img);
+            item.appendChild(rm);
+            grid.appendChild(item);
+        };
+        reader.readAsDataURL(file);
+    });
+
+    box.style.display = 'block';
+}
+
 /**
  * Preview bukti foto yang diunggah (Hasil & Susut)
  */
 export function previewEvidenceImage(input) {
-    if (!input || !input.files || !input.files[0]) return;
+    if (!input || !input.files || input.files.length === 0) return;
 
     const isSusut = input.id === 'susut_evidence_file_input';
-    const imgId = isSusut ? 'susut_preview_img' : 'preview_img';
-    const boxId = isSusut ? 'susut_image_preview_box' : 'image_preview_box';
+    if (isSusut) {
+        const file = input.files[0];
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const img = document.getElementById('susut_preview_img');
+            const box = document.getElementById('susut_image_preview_box');
+            if (img && box) {
+                img.src = e.target.result;
+                box.style.display = 'block';
+            }
+        };
+        reader.readAsDataURL(file);
+        return;
+    }
 
-    const file = input.files[0];
-    const reader = new FileReader();
-    reader.onload = function (e) {
-        const img = document.getElementById(imgId);
-        const box = document.getElementById(boxId);
-        if (img && box) {
-            img.src = e.target.result;
-            box.style.display = 'block';
+    const existingKeys = new Set(Array.from(hasilEvidenceDataTransfer.files).map(f => `${f.name}_${f.size}_${f.lastModified}`));
+    Array.from(input.files).forEach((file) => {
+        const key = `${file.name}_${file.size}_${file.lastModified}`;
+        if (!existingKeys.has(key)) {
+            hasilEvidenceDataTransfer.items.add(file);
+            existingKeys.add(key);
         }
-    };
-    reader.readAsDataURL(file);
+    });
+    input.files = hasilEvidenceDataTransfer.files;
+    renderHasilPreviewGrid();
 }
 
 /**
@@ -334,9 +396,10 @@ export function previewEvidenceImage(input) {
 export function clearEvidencePreview() {
     const input = document.getElementById('evidence_file_input');
     const box = document.getElementById('image_preview_box');
-    const img = document.getElementById('preview_img');
+    const grid = document.getElementById('preview_img_grid');
+    hasilEvidenceDataTransfer = new DataTransfer();
     if (input) input.value = '';
-    if (img) img.src = '';
+    if (grid) grid.innerHTML = '';
     if (box) box.style.display = 'none';
 }
 
@@ -388,8 +451,255 @@ export function closeCatatSusutModal() {
     }
 }
 
+let hasilCarouselImages = [];
+let hasilCarouselIndex = 0;
+
+function escapeHtml(text) {
+    if (text === null || text === undefined) return '';
+    const div = document.createElement('div');
+    div.textContent = String(text);
+    return div.innerHTML;
+}
+
+function renderHasilCarousel() {
+    const imgWrapper = document.getElementById('preview_img_wrapper');
+    const noImgBox = document.getElementById('preview_no_img_box');
+    const img = document.getElementById('preview_modal_img');
+    const prevBtn = document.getElementById('preview_prev_btn');
+    const nextBtn = document.getElementById('preview_next_btn');
+    const counter = document.getElementById('preview_slide_counter');
+    const dotsEl = document.getElementById('preview_dots');
+    const thumbsEl = document.getElementById('preview_thumbs');
+    const badge = document.getElementById('preview_modal_public_badge');
+
+    const total = hasilCarouselImages.length;
+
+    if (total === 0) {
+        if (imgWrapper) imgWrapper.style.display = 'none';
+        if (noImgBox) noImgBox.style.display = 'block';
+        if (badge) {
+            badge.innerHTML = '<span style="background: #F1F5F9; color: #64748B; padding: 3px 10px; border-radius: 6px; font-weight: 600; font-size: 11px;">Internal SPPG</span>';
+        }
+        return;
+    }
+
+    if (imgWrapper) imgWrapper.style.display = 'block';
+    if (noImgBox) noImgBox.style.display = 'none';
+
+    if (hasilCarouselIndex < 0) hasilCarouselIndex = total - 1;
+    if (hasilCarouselIndex >= total) hasilCarouselIndex = 0;
+
+    const current = hasilCarouselImages[hasilCarouselIndex];
+    if (img) {
+        img.src = current.url || '';
+        img.alt = current.description || 'Bukti Porsi Siap Saji';
+    }
+
+    if (badge) {
+        badge.innerHTML = current.is_public
+            ? '<span style="background: #DCFCE7; color: #15803D; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 11px;">Publik / QR</span>'
+            : '<span style="background: #F1F5F9; color: #64748B; padding: 3px 10px; border-radius: 6px; font-weight: 600; font-size: 11px;">Internal SPPG</span>';
+    }
+
+    const isMulti = total > 1;
+    if (prevBtn) prevBtn.style.display = isMulti ? 'flex' : 'none';
+    if (nextBtn) nextBtn.style.display = isMulti ? 'flex' : 'none';
+
+    if (counter) {
+        counter.style.display = isMulti ? 'inline-flex' : 'none';
+        counter.textContent = `${hasilCarouselIndex + 1} / ${total}`;
+    }
+
+    if (dotsEl) {
+        if (isMulti) {
+            dotsEl.style.display = 'flex';
+            dotsEl.innerHTML = hasilCarouselImages.map((_, idx) => `
+                <button type="button"
+                        class="hasil-carousel-dot ${idx === hasilCarouselIndex ? 'is-active' : ''}"
+                        onclick="goToHasilSlide(${idx})"
+                        aria-label="Lihat foto ${idx + 1}"></button>
+            `).join('');
+        } else {
+            dotsEl.style.display = 'none';
+            dotsEl.innerHTML = '';
+        }
+    }
+
+    if (thumbsEl) {
+        if (isMulti) {
+            thumbsEl.style.display = 'flex';
+            thumbsEl.innerHTML = hasilCarouselImages.map((item, idx) => `
+                <button type="button"
+                        class="hasil-carousel-thumb ${idx === hasilCarouselIndex ? 'is-active' : ''}"
+                        onclick="goToHasilSlide(${idx})"
+                        aria-label="Pilih foto ${idx + 1}">
+                    <img src="${escapeHtml(item.url)}" alt="Thumb ${idx + 1}">
+                </button>
+            `).join('');
+        } else {
+            thumbsEl.style.display = 'none';
+            thumbsEl.innerHTML = '';
+        }
+    }
+}
+
+export function prevHasilSlide() {
+    if (hasilCarouselImages.length <= 1) return;
+    hasilCarouselIndex -= 1;
+    renderHasilCarousel();
+}
+
+export function nextHasilSlide() {
+    if (hasilCarouselImages.length <= 1) return;
+    hasilCarouselIndex += 1;
+    renderHasilCarousel();
+}
+
+export function goToHasilSlide(idx) {
+    if (hasilCarouselImages.length === 0) return;
+    hasilCarouselIndex = idx;
+    renderHasilCarousel();
+}
+
+function populateDetailModal(record) {
+    const modal = document.getElementById('modalPreviewFoto');
+    const title = document.getElementById('preview_modal_title');
+    const subtitle = document.getElementById('preview_modal_subtitle');
+    const statusBadge = document.getElementById('preview_batch_status_badge');
+    const statusText = document.getElementById('preview_batch_status_text');
+
+    const consumeByEl = document.getElementById('preview_consume_by_text');
+    const targetEl = document.getElementById('preview_target_porsi_text');
+    const readyEl = document.getElementById('preview_ready_porsi_text');
+    const surplusEl = document.getElementById('preview_surplus_text');
+    const susutEl = document.getElementById('preview_susut_porsi_text');
+    const physicalBadge = document.getElementById('preview_physical_status_badge');
+
+    const checkedAtEl = document.getElementById('preview_checked_at_text');
+    const estimatedDistEl = document.getElementById('preview_estimated_dist_text');
+    const nutritionistEl = document.getElementById('preview_nutritionist_text');
+    const checkerEl = document.getElementById('preview_checker_text');
+
+    const matrixSection = document.getElementById('preview_matrix_section');
+    const matrixGrid = document.getElementById('preview_matrix_grid');
+
+    const formTypeBadge = document.getElementById('preview_form_type_badge');
+    const desc = document.getElementById('preview_modal_desc');
+    const noteBox = document.getElementById('preview_modal_note_box');
+    const noteEl = document.getElementById('preview_modal_note');
+
+    if (title) title.textContent = `Detail Hasil QC & Kelayakan - ${record.batch_code || '-'}`;
+    if (subtitle) {
+        const parts = [record.menu_nama, record.ukuran_porsi, record.production_date ? `Tgl: ${record.production_date}` : null].filter(Boolean);
+        subtitle.textContent = parts.join(' · ') || 'Pemeriksaan Kelayakan Saji Makanan MBG';
+    }
+
+    if (statusBadge && statusText) {
+        if (record.status_label) {
+            statusBadge.className = `badge-status ${record.status_badge_class || 'badge-ordered'}`;
+            statusText.textContent = record.status_label;
+            statusBadge.style.display = 'inline-flex';
+        } else {
+            statusBadge.style.display = 'none';
+        }
+    }
+
+    if (consumeByEl) consumeByEl.textContent = record.consume_by || 'Maks. 4 Jam Pasca Masak';
+
+    if (targetEl) targetEl.textContent = `${Number(record.target_porsi || 0).toLocaleString('id-ID')} porsi`;
+    if (readyEl) readyEl.textContent = `${Number(record.portions_ready || 0).toLocaleString('id-ID')} porsi`;
+    if (surplusEl) {
+        if ((record.surplus || 0) > 0) {
+            surplusEl.textContent = `+${Number(record.surplus).toLocaleString('id-ID')} surplus`;
+            surplusEl.style.display = 'block';
+        } else {
+            surplusEl.style.display = 'none';
+        }
+    }
+    if (susutEl) {
+        const susutVal = Number(record.susut || 0);
+        susutEl.textContent = `${susutVal.toLocaleString('id-ID')} porsi`;
+        susutEl.style.color = susutVal > 0 ? '#DC2626' : '#15803D';
+    }
+
+    if (physicalBadge) {
+        const pStatus = record.physical_test_status || 'passed';
+        if (pStatus === 'failed') {
+            physicalBadge.className = 'hasil-qc-status-badge is-failed';
+            physicalBadge.textContent = 'Tidak Lolos';
+        } else if (pStatus === 'warning') {
+            physicalBadge.className = 'hasil-qc-status-badge is-warning';
+            physicalBadge.textContent = 'Bersyarat';
+        } else {
+            physicalBadge.className = 'hasil-qc-status-badge is-passed';
+            physicalBadge.textContent = 'Lolos Uji Fisik';
+        }
+    }
+
+    if (checkedAtEl) checkedAtEl.textContent = record.checked_at || '-';
+    if (estimatedDistEl) estimatedDistEl.textContent = record.estimated_distribution_at || '-';
+    if (nutritionistEl) nutritionistEl.textContent = record.nutritionist_name || 'Tenaga Ahli Gizi';
+    if (checkerEl) checkerEl.textContent = record.checker_name || '-';
+
+    if (matrixSection && matrixGrid) {
+        const matrix = record.physical_test_matrix;
+        if (matrix && typeof matrix === 'object' && Object.keys(matrix).length > 0) {
+            matrixGrid.innerHTML = Object.entries(matrix).map(([key, param]) => {
+                const label = (param && param.label) ? param.label : key;
+                const statusRaw = (param && param.status) ? String(param.status).replace(/_/g, ' ') : 'Sesuai';
+                const statusCap = statusRaw.charAt(0).toUpperCase() + statusRaw.slice(1);
+                const ket = (param && param.keterangan) ? param.keterangan : '-';
+                return `
+                    <div class="hasil-detail-matrix-card">
+                        <div class="hasil-detail-matrix-head">
+                            <strong>${escapeHtml(label)}</strong>
+                            <span>${escapeHtml(statusCap)}</span>
+                        </div>
+                        <div class="hasil-detail-matrix-desc">${escapeHtml(ket)}</div>
+                    </div>
+                `;
+            }).join('');
+            matrixSection.style.display = 'block';
+        } else {
+            matrixSection.style.display = 'none';
+            matrixGrid.innerHTML = '';
+        }
+    }
+
+    if (formTypeBadge) formTypeBadge.textContent = record.form_type_label || 'Makanan Siap Santap';
+    if (desc) desc.textContent = record.reported_condition || 'Lolos Uji Fisik & Siap Distribusi';
+
+    if (noteBox && noteEl) {
+        if (record.note && String(record.note).trim() !== '') {
+            noteEl.textContent = record.note;
+            noteBox.style.display = 'block';
+        } else {
+            noteBox.style.display = 'none';
+        }
+    }
+
+    hasilCarouselImages = Array.isArray(record.evidences)
+        ? record.evidences.filter(ev => ev && ev.url)
+        : [];
+    hasilCarouselIndex = 0;
+    renderHasilCarousel();
+
+    if (modal) {
+        modal.classList.add('open', 'show');
+        modal.style.setProperty('display', 'flex', 'important');
+        document.body.style.overflow = 'hidden';
+    }
+}
+
+export function openHasilDetailModal(batchId) {
+    const records = window.hasilDetailRecords || {};
+    const record = records[batchId] || records[String(batchId)];
+    if (!record) return;
+    populateDetailModal(record);
+}
+
 /**
- * Modal Preview Bukti Foto & Detail Pemeriksaan QC
+ * Modal Preview Bukti Foto & Detail Pemeriksaan QC (Kompatibilitas Mundur)
  */
 export function showEvidencePreview(
     imgUrl,
@@ -403,56 +713,49 @@ export function showEvidencePreview(
     formType,
     note
 ) {
-    const modal = document.getElementById('modalPreviewFoto');
-    const img = document.getElementById('preview_modal_img');
-    const imgWrapper = document.getElementById('preview_img_wrapper');
-    const title = document.getElementById('preview_modal_title');
-    const desc = document.getElementById('preview_modal_desc');
-    const badge = document.getElementById('preview_modal_public_badge');
-    const consumeByEl = document.getElementById('preview_consume_by_text');
-    const checkedAtEl = document.getElementById('preview_checked_at_text');
-    const estimatedDistEl = document.getElementById('preview_estimated_dist_text');
-    const nutritionistEl = document.getElementById('preview_nutritionist_text');
-    const formTypeBadge = document.getElementById('preview_form_type_badge');
-    const noteBox = document.getElementById('preview_modal_note_box');
-    const noteEl = document.getElementById('preview_modal_note');
+    populateDetailModal({
+        batch_code: batchCode,
+        reported_condition: description,
+        checked_at: checkedAt,
+        estimated_distribution_at: estimatedDist,
+        consume_by: consumeBy,
+        nutritionist_name: nutritionist,
+        form_type_label: formType,
+        note: note,
+        evidences: imgUrl ? [{ url: imgUrl, description: '', is_public: Boolean(isPublic) }] : [],
+    });
+}
 
-    if (img) {
-        if (imgUrl) {
-            img.src = imgUrl;
-            if (imgWrapper) imgWrapper.style.display = 'block';
+export function showHasilWarningModal(title, message, missingList = []) {
+    const modal = document.getElementById('modalHasilWarning');
+    const titleEl = document.getElementById('hasilWarningTitle');
+    const msgEl = document.getElementById('hasilWarningMessage');
+    const detailsEl = document.getElementById('hasilWarningDetails');
+
+    if (titleEl) titleEl.textContent = title || 'Data Form Belum Lengkap';
+    if (msgEl) msgEl.textContent = message || 'Mohon lengkapi bagian berikut sebelum menyimpan hasil produksi:';
+
+    if (detailsEl) {
+        if (Array.isArray(missingList) && missingList.length > 0) {
+            detailsEl.innerHTML = `<ul style="margin: 0; padding-left: 18px; line-height: 1.6;">${missingList.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
+            detailsEl.style.display = 'block';
         } else {
-            if (imgWrapper) imgWrapper.style.display = 'none';
+            detailsEl.style.display = 'none';
+            detailsEl.innerHTML = '';
         }
-    }
-
-    if (title) title.innerText = 'Detail Hasil QC & Kelayakan - ' + batchCode;
-    if (desc) desc.innerText = description || 'Lolos Uji Fisik & Siap Distribusi';
-    if (consumeByEl) consumeByEl.innerText = consumeBy || 'Maks. 4 Jam Pasca Masak';
-    if (checkedAtEl) checkedAtEl.innerText = checkedAt || '-';
-    if (estimatedDistEl) estimatedDistEl.innerText = estimatedDist || '-';
-    if (nutritionistEl) nutritionistEl.innerText = nutritionist || 'Tenaga Ahli Gizi';
-    if (formTypeBadge) formTypeBadge.innerText = formType || 'Makanan Siap Santap';
-
-    if (noteBox && noteEl) {
-        if (note && note.trim() !== '') {
-            noteEl.innerText = note;
-            noteBox.style.display = 'block';
-        } else {
-            noteBox.style.display = 'none';
-        }
-    }
-
-    if (badge) {
-        badge.innerHTML = isPublic
-            ? '<span style="background: #DCFCE7; color: #15803D; padding: 2px 8px; border-radius: 4px; font-weight: 700; font-size: 11px;">Publik / QR</span>'
-            : '<span style="background: #F1F5F9; color: #64748B; padding: 2px 8px; border-radius: 4px; font-size: 11px;">Internal SPPG</span>';
     }
 
     if (modal) {
         modal.classList.add('open', 'show');
         modal.style.setProperty('display', 'flex', 'important');
-        document.body.style.overflow = 'hidden';
+    }
+}
+
+export function closeHasilWarningModal() {
+    const modal = document.getElementById('modalHasilWarning');
+    if (modal) {
+        modal.classList.remove('open', 'show');
+        modal.style.setProperty('display', 'none', 'important');
     }
 }
 
@@ -487,8 +790,14 @@ window.clearEvidencePreview = clearEvidencePreview;
 window.clearSusutEvidencePreview = clearSusutEvidencePreview;
 window.openCatatSusutModal = openCatatSusutModal;
 window.closeCatatSusutModal = closeCatatSusutModal;
+window.openHasilDetailModal = openHasilDetailModal;
 window.showEvidencePreview = showEvidencePreview;
 window.closePreviewModal = closePreviewModal;
+window.prevHasilSlide = prevHasilSlide;
+window.nextHasilSlide = nextHasilSlide;
+window.goToHasilSlide = goToHasilSlide;
+window.showHasilWarningModal = showHasilWarningModal;
+window.closeHasilWarningModal = closeHasilWarningModal;
 
 function initDropzoneEvents(dropzoneId, inputId) {
     const dropzone = document.getElementById(dropzoneId);
@@ -527,25 +836,146 @@ document.addEventListener('DOMContentLoaded', function () {
     initDropzoneEvents('dropzone_hasil', 'evidence_file_input');
     initDropzoneEvents('dropzone_susut', 'susut_evidence_file_input');
 
-    // Escape key listener to close modals
+    // Touch swipe support pada carousel detail hasil
+    const carouselStage = document.getElementById('preview_carousel_stage');
+    if (carouselStage) {
+        let touchStartX = 0;
+        carouselStage.addEventListener('touchstart', function (e) {
+            if (e.changedTouches && e.changedTouches.length > 0) {
+                touchStartX = e.changedTouches[0].clientX;
+            }
+        }, { passive: true });
+        carouselStage.addEventListener('touchend', function (e) {
+            if (e.changedTouches && e.changedTouches.length > 0) {
+                const diff = e.changedTouches[0].clientX - touchStartX;
+                if (Math.abs(diff) > 40) {
+                    if (diff < 0) nextHasilSlide();
+                    else prevHasilSlide();
+                }
+            }
+        }, { passive: true });
+    }
+
+    // Escape & arrow keys listener
     document.addEventListener('keydown', function (e) {
+        const warningModal = document.getElementById('modalHasilWarning');
         if (e.key === 'Escape') {
+            if (warningModal && warningModal.classList.contains('show')) {
+                closeHasilWarningModal();
+                return;
+            }
             closeAddHasilModal();
             closeCatatSusutModal();
             closePreviewModal();
+            return;
+        }
+        const previewModal = document.getElementById('modalPreviewFoto');
+        if (previewModal && previewModal.classList.contains('show')) {
+            if (e.key === 'ArrowLeft') prevHasilSlide();
+            if (e.key === 'ArrowRight') nextHasilSlide();
         }
     });
 
-    // Sanitasi form sebelum submit: jika nutritionist_id bernilai non-numeric atau 'custom', kosongkan agar dikirim null
+    // Validasi form sebelum submit & sanitasi nutritionist_id
     const formAddHasil = document.getElementById('formAddHasil');
     if (formAddHasil) {
-        formAddHasil.addEventListener('submit', function () {
+        const watchedFields = [
+            'hasil_batch_select',
+            'hasil_form_type',
+            'hasil_nutritionist_name',
+            'input_checked_at',
+            'input_consume_by',
+            'input_portions_ready',
+            'input_condition',
+        ];
+        watchedFields.forEach((id) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            ['input', 'change'].forEach((evt) => {
+                el.addEventListener(evt, () => {
+                    if (el.value && el.value.trim() !== '') {
+                        el.style.borderColor = id === 'input_consume_by' ? '#EF4444' : '#CBD5E1';
+                    }
+                });
+            });
+        });
+
+        formAddHasil.addEventListener('submit', function (e) {
             const select = document.getElementById('hasil_nutritionist_select');
             if (select) {
                 const val = (select.value || '').trim();
                 if (val === 'custom' || (val !== '' && isNaN(parseInt(val, 10)))) {
                     select.value = '';
                 }
+            }
+
+            const missing = [];
+            const batchEl = document.getElementById('hasil_batch_select');
+            const formTypeEl = document.getElementById('hasil_form_type');
+            const nutritionistEl = document.getElementById('hasil_nutritionist_name');
+            const checkedAtEl = document.getElementById('input_checked_at');
+            const consumeByEl = document.getElementById('input_consume_by');
+            const portionsEl = document.getElementById('input_portions_ready');
+            const conditionEl = document.getElementById('input_condition');
+            const fileEl = document.getElementById('evidence_file_input');
+            const dropzone = document.getElementById('dropzone_hasil');
+
+            let firstInvalidEl = null;
+            const markInvalid = (el, msg) => {
+                missing.push(msg);
+                if (el) {
+                    el.style.borderColor = '#EF4444';
+                    if (!firstInvalidEl) firstInvalidEl = el;
+                }
+            };
+
+            if (!batchEl || !batchEl.value.trim()) {
+                markInvalid(batchEl, 'Batch Produksi wajib dipilih.');
+            }
+            if (!formTypeEl || !formTypeEl.value.trim()) {
+                markInvalid(formTypeEl, 'Kategori Jenis Form QC wajib dipilih.');
+            }
+            if (!nutritionistEl || !nutritionistEl.value.trim()) {
+                markInvalid(nutritionistEl, 'Nama Lengkap & Gelar Penanggung Jawab wajib diisi.');
+            }
+            if (!checkedAtEl || !checkedAtEl.value.trim()) {
+                markInvalid(checkedAtEl, 'Jam Uji Fisik (QC / Selesai Masak) wajib diisi.');
+            }
+            if (!consumeByEl || !consumeByEl.value.trim()) {
+                markInvalid(consumeByEl, 'Waktu Kritis: Batas Maksimal Dimakan (Consume By) wajib diisi.');
+            } else if (checkedAtEl && checkedAtEl.value.trim()) {
+                const dCheck = new Date(checkedAtEl.value);
+                const dConsume = new Date(consumeByEl.value);
+                if (!isNaN(dCheck.getTime()) && !isNaN(dConsume.getTime()) && dConsume <= dCheck) {
+                    markInvalid(consumeByEl, 'Batas Maksimal Dimakan harus lebih lambat dari Jam Uji Fisik.');
+                }
+            }
+            if (!portionsEl || portionsEl.value.trim() === '' || parseInt(portionsEl.value, 10) < 0 || Number.isNaN(parseInt(portionsEl.value, 10))) {
+                markInvalid(portionsEl, 'Jumlah Porsi Siap Kirim wajib diisi (minimal 0).');
+            }
+            if (!conditionEl || !conditionEl.value.trim()) {
+                markInvalid(conditionEl, 'Ringkasan Kondisi Hasil Uji Kelayakan wajib diisi.');
+            }
+
+            if (!fileEl || !fileEl.files || fileEl.files.length === 0) {
+                markInvalid(dropzone, 'Foto Bukti Porsi Siap Saji wajib diunggah (minimal 1 foto).');
+            } else {
+                const oversized = Array.from(fileEl.files).find(f => f.size > 5 * 1024 * 1024);
+                if (oversized) {
+                    markInvalid(dropzone, `Ukuran foto "${oversized.name}" melebihi batas maksimal 5MB.`);
+                }
+            }
+
+            if (missing.length > 0) {
+                e.preventDefault();
+                if (firstInvalidEl && typeof firstInvalidEl.scrollIntoView === 'function') {
+                    firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                showHasilWarningModal(
+                    'Form Belum Lengkap',
+                    'Masih ada data yang belum terisi atau tidak valid. Mohon lengkapi bagian berikut sebelum mengirim:',
+                    missing
+                );
             }
         });
     }

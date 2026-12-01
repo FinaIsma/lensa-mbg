@@ -15,10 +15,43 @@ document.addEventListener('DOMContentLoaded', () => {
     // Keyboard ESC listener untuk menutup modal / drawer
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            const warningModal = document.getElementById('modalPengirimanWarning');
+            if (warningModal && warningModal.classList.contains('show')) {
+                closePengirimanWarning();
+                return;
+            }
             closeAllModals();
             closeDrawerDetail();
         }
     });
+
+    // Validasi form tambah pengiriman
+    const formCatat = document.getElementById('formCatatPengiriman');
+    if (formCatat) {
+        formCatat.addEventListener('submit', (e) => {
+            const missing = [];
+            const batchVal = (document.getElementById('catat_batch_id')?.value || '').trim();
+            const destVal = (document.getElementById('catat_destination_id')?.value || '').trim();
+            const portionsVal = (document.getElementById('catat_portions_sent')?.value || '').trim();
+            const distAtVal = (document.getElementById('catat_distributed_at')?.value || '').trim();
+            const fileEl = document.getElementById('catat_evidence_file');
+
+            if (!batchVal) missing.push('Batch produksi wajib dipilih.');
+            if (!destVal) missing.push('Tujuan distribusi wajib dipilih.');
+            if (!portionsVal || parseInt(portionsVal, 10) < 1) missing.push('Jumlah porsi dikirim minimal 1 porsi.');
+            if (!distAtVal) missing.push('Waktu berangkat / pengiriman wajib diisi.');
+            if (!fileEl || !fileEl.files || fileEl.files.length === 0) {
+                missing.push('Foto bukti dokumentasi distribusi wajib diunggah.');
+            } else if (fileEl.files[0].size > 5 * 1024 * 1024) {
+                missing.push('Ukuran foto bukti maksimal adalah 5MB.');
+            }
+
+            if (missing.length > 0) {
+                e.preventDefault();
+                showPengirimanWarning('Form Pengiriman Belum Lengkap', 'Mohon lengkapi bagian berikut sebelum menyimpan pengiriman:', missing);
+            }
+        });
+    }
 
     // Auto dismiss alerts after 5 seconds
     const alerts = document.querySelectorAll('.alert-auto-dismiss');
@@ -44,6 +77,70 @@ function closeAllModals() {
     });
 }
 
+window.showPengirimanWarning = function (title, message, details = []) {
+    const modal = document.getElementById('modalPengirimanWarning');
+    const titleEl = document.getElementById('pengirimanWarningTitle');
+    const msgEl = document.getElementById('pengirimanWarningMessage');
+    const detailsEl = document.getElementById('pengirimanWarningDetails');
+
+    if (titleEl) titleEl.textContent = title || 'Peringatan';
+    if (msgEl) msgEl.textContent = message || '';
+    if (detailsEl) {
+        if (Array.isArray(details) && details.length > 0) {
+            detailsEl.innerHTML = `<ul style="margin: 0; padding-left: 18px; line-height: 1.6;">${details.map(item => `<li>${item.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>`;
+            detailsEl.style.display = 'block';
+        } else {
+            detailsEl.style.display = 'none';
+            detailsEl.innerHTML = '';
+        }
+    }
+    if (modal) modal.classList.add('show');
+};
+
+window.closePengirimanWarning = function () {
+    const modal = document.getElementById('modalPengirimanWarning');
+    if (modal) modal.classList.remove('show');
+};
+
+window.previewCatatImage = function (input) {
+    const previewBox = document.getElementById('catat_image_preview_box');
+    const placeholder = document.getElementById('catat_upload_placeholder');
+    const previewImg = document.getElementById('catat_preview_img');
+    const fileNameLabel = document.getElementById('catat_file_name_label');
+
+    if (input.files && input.files[0]) {
+        const file = input.files[0];
+        if (file.size > 5 * 1024 * 1024) {
+            showPengirimanWarning('Ukuran File Terlalu Besar', 'Ukuran file foto maksimal adalah 5MB.');
+            input.value = '';
+            clearCatatPreview();
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            if (previewImg) previewImg.src = e.target.result;
+            if (fileNameLabel) fileNameLabel.textContent = file.name;
+            if (placeholder) placeholder.style.display = 'none';
+            if (previewBox) previewBox.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+    }
+};
+
+window.clearCatatPreview = function () {
+    const input = document.getElementById('catat_evidence_file');
+    const previewBox = document.getElementById('catat_image_preview_box');
+    const placeholder = document.getElementById('catat_upload_placeholder');
+    const previewImg = document.getElementById('catat_preview_img');
+    const fileNameLabel = document.getElementById('catat_file_name_label');
+
+    if (input) input.value = '';
+    if (previewImg) previewImg.src = '';
+    if (fileNameLabel) fileNameLabel.textContent = '';
+    if (previewBox) previewBox.style.display = 'none';
+    if (placeholder) placeholder.style.display = 'flex';
+};
+
 /* ==========================================================================
    1. MODAL CATAT PENGIRIMAN
    ========================================================================== */
@@ -52,6 +149,7 @@ window.openModalCatat = function () {
     const form = document.getElementById('formCatatPengiriman');
     if (form) {
         form.reset();
+        clearCatatPreview();
         const dateInput = document.getElementById('catat_distributed_at');
         if (dateInput) {
             const now = new Date();
@@ -82,6 +180,7 @@ window.closeModalCatat = function () {
     if (modal) {
         modal.classList.remove('show');
     }
+    clearCatatPreview();
 };
 
 // Handler ketika Batch di form Catat dipilih
@@ -101,11 +200,16 @@ window.onBatchChange = function (selectEl) {
     // Tampilkan placeholder loading
     if (summaryBox) {
         summaryBox.style.display = 'flex';
-        document.getElementById('sum_batch_menu').textContent = 'Memuat...';
-        document.getElementById('sum_target_porsi').textContent = '-';
-        document.getElementById('sum_actual_porsi').textContent = '-';
-        document.getElementById('sum_allocated_porsi').textContent = '-';
-        document.getElementById('sum_sisa_porsi').textContent = '-';
+        const elMenu = document.getElementById('sum_batch_menu');
+        const elTarget = document.getElementById('sum_target_porsi');
+        const elActual = document.getElementById('sum_actual_porsi');
+        const elAllocated = document.getElementById('sum_allocated_porsi');
+        const elSisa = document.getElementById('sum_sisa_porsi');
+        if (elMenu) elMenu.textContent = 'Memuat...';
+        if (elTarget) elTarget.textContent = '-';
+        if (elActual) elActual.textContent = '-';
+        if (elAllocated) elAllocated.textContent = '-';
+        if (elSisa) elSisa.textContent = '-';
     }
 
     fetch(`/staff/pengiriman/batch-info/${batchId}`, {
@@ -122,10 +226,14 @@ window.onBatchChange = function (selectEl) {
             }
 
             const data = res.data;
-            document.getElementById('sum_batch_menu').textContent = `${data.batch_code} - ${data.menu_nama}`;
-            document.getElementById('sum_target_porsi').textContent = `${formatNumber(data.target_porsi)} Porsi`;
-            document.getElementById('sum_actual_porsi').textContent = `${formatNumber(data.actual_porsi)} Porsi`;
-            document.getElementById('sum_allocated_porsi').textContent = `${formatNumber(data.allocated_porsi)} Porsi`;
+            const elMenu = document.getElementById('sum_batch_menu');
+            const elTarget = document.getElementById('sum_target_porsi');
+            const elActual = document.getElementById('sum_actual_porsi');
+            const elAllocated = document.getElementById('sum_allocated_porsi');
+            if (elMenu) elMenu.textContent = `${data.batch_code} - ${data.menu_nama}`;
+            if (elTarget) elTarget.textContent = `${formatNumber(data.target_porsi)} Porsi`;
+            if (elActual) elActual.textContent = `${formatNumber(data.actual_porsi)} Porsi`;
+            if (elAllocated) elAllocated.textContent = `${formatNumber(data.allocated_porsi)} Porsi`;
 
             const sisaEl = document.getElementById('sum_sisa_porsi');
             sisaEl.textContent = `${formatNumber(data.sisa_porsi)} Porsi`;
@@ -233,7 +341,7 @@ window.previewReceivedImage = function (input) {
 
         // Validasi ukuran maks 5MB
         if (file.size > 5 * 1024 * 1024) {
-            alert('Ukuran file maksimal adalah 5MB.');
+            showPengirimanWarning('Ukuran File Terlalu Besar', 'Ukuran file maksimal adalah 5MB.');
             input.value = '';
             clearReceivedPreview();
             return;

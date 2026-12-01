@@ -1,7 +1,7 @@
 {{-- Modal Catat Hasil Produksi Baru --}}
 <div id="modalAddHasil" class="modal-backdrop modal-backdrop-custom" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 99999; align-items: center; justify-content: center; padding: 16px;">
     <div class="modal-dialog" style="background: #FFFFFF; border-radius: 16px; width: 100%; max-width: 820px; max-height: 92vh; overflow-y: auto; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);">
-        <form method="POST" action="{{ route('staff.hasil.store') }}" enctype="multipart/form-data" id="formAddHasil">
+        <form method="POST" action="{{ route('staff.hasil.store') }}" enctype="multipart/form-data" id="formAddHasil" novalidate>
             @csrf
 
             {{-- Modal Header --}}
@@ -363,7 +363,7 @@
                         Foto Bukti Porsi Siap Saji <span style="color: #EF4444;">*</span>
                     </label>
                     <div id="dropzone_hasil" class="hasil-upload-dropzone">
-                        <input type="file" name="evidence_file" id="evidence_file_input" required accept="image/*" onchange="previewEvidenceImage(this)" style="display: none;">
+                        <input type="file" name="evidence_files[]" id="evidence_file_input" multiple accept="image/*" onchange="previewEvidenceImage(this)" style="display: none;">
                         <label for="evidence_file_input" class="hasil-upload-label">
                             <div class="hasil-upload-icon">
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -372,13 +372,20 @@
                                 </svg>
                             </div>
                             <div>
-                                <span style="font-size: 13px; font-weight: 600; color: #042A70;">Unggah foto porsi siap kirim</span>
-                                <div style="font-size: 11px; color: #94A3B8; margin-top: 2px;">JPG, PNG, WEBP · Maks. 5MB</div>
+                                <span style="font-size: 13px; font-weight: 600; color: #042A70;">Unggah foto porsi siap kirim (bisa lebih dari 1)</span>
+                                <div style="font-size: 11px; color: #94A3B8; margin-top: 2px;">JPG, PNG, WEBP · Maks. 5MB per foto</div>
                             </div>
                         </label>
-                        <div id="image_preview_box" style="display: none; margin-top: 10px; position: relative;">
-                            <img id="preview_img" src="" alt="Preview Bukti" style="max-height: 140px; border-radius: 8px; border: 1px solid #CBD5E1; object-fit: cover;">
-                            <button type="button" onclick="clearEvidencePreview()" style="position: absolute; top: -8px; right: calc(50% - 80px); background: #EF4444; color: #FFFFFF; border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center;" title="Hapus foto">&times;</button>
+                        <div id="image_preview_box" style="display: none; margin-top: 12px;">
+                            <div id="preview_img_grid" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;"></div>
+                            <div style="margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;">
+                                <button type="button" onclick="document.getElementById('evidence_file_input').click()" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                                    + Tambah Foto
+                                </button>
+                                <button type="button" onclick="clearEvidencePreview()" style="background: #FEE2E2; color: #DC2626; border: 1px solid #FECACA; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;" title="Hapus semua foto">
+                                    &times; Hapus Foto Dipilih
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -505,13 +512,20 @@
 
 {{-- Modal Preview Foto Bukti & Detail Pemeriksaan QC --}}
 <div id="modalPreviewFoto" class="modal-backdrop modal-backdrop-custom" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(4px); z-index: 99999; align-items: center; justify-content: center; padding: 16px;" onclick="closePreviewModal(event)">
-    <div style="background: #FFFFFF; border-radius: 16px; max-width: 680px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);" onclick="event.stopPropagation()">
-        <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid #F1F5F9; position: sticky; top: 0; background: #FFFFFF; z-index: 10;">
-            <div>
-                <div style="font-size: 15px; font-weight: 700; color: #071E49;" id="preview_modal_title">Detail Hasil QC &amp; Uji Fisik</div>
-                <div style="font-size: 11.5px; color: #64748B;" id="preview_modal_subtitle">Pemeriksaan Kelayakan Saji Makanan MBG</div>
+    <div style="background: #FFFFFF; border-radius: 16px; max-width: 740px; width: 100%; max-height: 92vh; overflow-y: auto; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);" onclick="event.stopPropagation()">
+        {{-- Modal Header --}}
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid #F1F5F9; position: sticky; top: 0; background: #FFFFFF; z-index: 10;">
+            <div style="min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <div style="font-size: 16px; font-weight: 700; color: #071E49;" id="preview_modal_title">Detail Hasil QC &amp; Uji Fisik</div>
+                    <span id="preview_batch_status_badge" class="badge-status badge-ordered" style="display: none;">
+                        <span class="status-dot"></span>
+                        <span id="preview_batch_status_text">-</span>
+                    </span>
+                </div>
+                <div style="font-size: 12px; color: #64748B; margin-top: 3px;" id="preview_modal_subtitle">Pemeriksaan Kelayakan Saji Makanan MBG</div>
             </div>
-            <button type="button" onclick="closePreviewModal()" style="background: none; border: none; color: #94A3B8; cursor: pointer; padding: 4px;">
+            <button type="button" onclick="closePreviewModal()" style="background: none; border: none; color: #94A3B8; cursor: pointer; padding: 4px; flex-shrink: 0;" title="Tutup">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
                     <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -519,56 +533,138 @@
             </button>
         </div>
 
-        {{-- Foto Bukti --}}
-        <div id="preview_img_wrapper" style="padding: 14px; text-align: center; background: #0F172A;">
-            <img id="preview_modal_img" src="" alt="Bukti Porsi" style="max-height: 320px; max-width: 100%; border-radius: 8px; object-fit: contain;">
+        {{-- Foto Bukti Carousel (Terpusat & Bisa Digeser Jika > 1 Gambar) --}}
+        <div id="preview_img_wrapper" class="hasil-carousel-wrapper">
+            <div class="hasil-carousel-stage" id="preview_carousel_stage">
+                <button type="button" id="preview_prev_btn" class="hasil-carousel-nav is-prev" onclick="prevHasilSlide()" aria-label="Foto sebelumnya" style="display: none;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+
+                <div class="hasil-carousel-img-box">
+                    <img id="preview_modal_img" src="" alt="Bukti Porsi" class="hasil-carousel-img">
+                </div>
+
+                <button type="button" id="preview_next_btn" class="hasil-carousel-nav is-next" onclick="nextHasilSlide()" aria-label="Foto berikutnya" style="display: none;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+
+                <div id="preview_slide_counter" class="hasil-carousel-counter" style="display: none;">1 / 1</div>
+            </div>
+
+            <div id="preview_dots" class="hasil-carousel-dots" style="display: none;"></div>
+            <div id="preview_thumbs" class="hasil-carousel-thumbs" style="display: none;"></div>
         </div>
 
-        {{-- Detail Informasi Uji Fisik & Waktu Kritis --}}
-        <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 12px;">
+        {{-- Empty Photo Placeholder --}}
+        <div id="preview_no_img_box" style="display: none; padding: 20px; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; text-align: center; color: #64748B; font-size: 12.5px;">
+            Belum ada foto bukti yang diunggah untuk batch ini.
+        </div>
+
+        {{-- Detail Informasi Lengkap Hasil Produksi, Uji Fisik & Waktu Kritis --}}
+        <div style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
             {{-- Badge Waktu Kritis Banner --}}
-            <div id="preview_critical_time_banner" style="display: flex; align-items: center; justify-content: space-between; background: #FEF2F2; border: 1.5px solid #FCA5A5; border-radius: 10px; padding: 10px 14px;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <div>
-                        <div style="font-size: 11px; font-weight: 700; color: #991B1B; text-transform: uppercase; letter-spacing: 0.5px;">Waktu Kritis: Batas Maksimal Dimakan</div>
-                        <div style="font-size: 14px; font-weight: 800; color: #DC2626;" id="preview_consume_by_text">-</div>
-                    </div>
+            <div id="preview_critical_time_banner" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: #FEF2F2; border: 1.5px solid #FCA5A5; border-radius: 10px; padding: 12px 16px;">
+                <div>
+                    <div style="font-size: 11px; font-weight: 700; color: #991B1B; text-transform: uppercase; letter-spacing: 0.5px;">Waktu Kritis: Batas Maksimal Dimakan</div>
+                    <div style="font-size: 15px; font-weight: 800; color: #DC2626; margin-top: 2px;" id="preview_consume_by_text">-</div>
                 </div>
                 <span id="preview_modal_public_badge"></span>
             </div>
 
-            {{-- 3 Kolom Info: Jam Uji, Jam Distribusi, Ahli Gizi --}}
-            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px;">
-                <div>
-                    <span style="font-size: 11px; color: #64748B; display: block;">Jam Uji Fisik (QC):</span>
-                    <strong style="font-size: 13px; color: #071E49;" id="preview_checked_at_text">-</strong>
+            {{-- 4 Ringkasan Porsi & Status Uji Fisik --}}
+            <div class="hasil-detail-kpi-grid">
+                <div class="hasil-detail-kpi-card">
+                    <span class="hasil-detail-kpi-label">Target Produksi</span>
+                    <strong class="hasil-detail-kpi-val" id="preview_target_porsi_text">-</strong>
                 </div>
-                <div>
-                    <span style="font-size: 11px; color: #64748B; display: block;">Estimasi Distribusi:</span>
-                    <strong style="font-size: 13px; color: #071E49;" id="preview_estimated_dist_text">-</strong>
+                <div class="hasil-detail-kpi-card">
+                    <span class="hasil-detail-kpi-label">Porsi Siap Saji</span>
+                    <strong class="hasil-detail-kpi-val is-primary" id="preview_ready_porsi_text">-</strong>
+                    <span id="preview_surplus_text" style="display: none; font-size: 11px; font-weight: 600; color: #15803D;"></span>
                 </div>
-                <div>
-                    <span style="font-size: 11px; color: #64748B; display: block;">Tenaga Ahli Gizi:</span>
-                    <strong style="font-size: 13px; color: #166534;" id="preview_nutritionist_text">-</strong>
+                <div class="hasil-detail-kpi-card">
+                    <span class="hasil-detail-kpi-label">Susut (Loss)</span>
+                    <strong class="hasil-detail-kpi-val" id="preview_susut_porsi_text">-</strong>
+                </div>
+                <div class="hasil-detail-kpi-card">
+                    <span class="hasil-detail-kpi-label">Kesimpulan Uji Fisik</span>
+                    <div style="margin-top: 4px;">
+                        <span id="preview_physical_status_badge" class="hasil-qc-status-badge is-passed">Lolos Uji Fisik</span>
+                    </div>
                 </div>
             </div>
 
-            {{-- Ringkasan Kondisi & Form Type --}}
-            <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <span style="font-size: 11.5px; font-weight: 700; color: #475569;">KATEGORI &amp; RINGKASAN KONDISI:</span>
-                    <span id="preview_form_type_badge" style="background: #EFF6FF; color: #1D4ED8; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;">Makanan Siap Santap</span>
+            {{-- 4 Kolom Info: Jam Uji, Jam Distribusi, Ahli Gizi, Pencatat QC --}}
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px;">
+                <div>
+                    <span style="font-size: 11px; color: #64748B; display: block;">Jam Uji Fisik (QC):</span>
+                    <strong style="font-size: 12.5px; color: #071E49;" id="preview_checked_at_text">-</strong>
                 </div>
-                <div style="font-size: 13px; color: #1E293B; line-height: 1.4;" id="preview_modal_desc">-</div>
-                <div id="preview_modal_note_box" style="margin-top: 6px; font-size: 12px; color: #64748B; display: none;">
-                    <em>Catatan:</em> <span id="preview_modal_note">-</span>
+                <div>
+                    <span style="font-size: 11px; color: #64748B; display: block;">Estimasi Distribusi:</span>
+                    <strong style="font-size: 12.5px; color: #071E49;" id="preview_estimated_dist_text">-</strong>
+                </div>
+                <div>
+                    <span style="font-size: 11px; color: #64748B; display: block;">Tenaga Ahli Gizi:</span>
+                    <strong style="font-size: 12.5px; color: #166534;" id="preview_nutritionist_text">-</strong>
+                </div>
+                <div>
+                    <span style="font-size: 11px; color: #64748B; display: block;">Pencatat QC:</span>
+                    <strong style="font-size: 12.5px; color: #334155;" id="preview_checker_text">-</strong>
+                </div>
+            </div>
+
+            {{-- Matriks 6 Parameter Uji Fisik Organoleptik --}}
+            <div id="preview_matrix_section" style="border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; background: #FFFFFF; display: none;">
+                <div style="font-size: 12px; font-weight: 700; color: #071E49; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 10px;">
+                    Matriks Hasil Uji Fisik Organoleptik
+                </div>
+                <div id="preview_matrix_grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;"></div>
+            </div>
+
+            {{-- Ringkasan Kondisi & Form Type --}}
+            <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                    <span style="font-size: 11.5px; font-weight: 700; color: #475569;">KATEGORI &amp; RINGKASAN KONDISI:</span>
+                    <span id="preview_form_type_badge" style="background: #EFF6FF; color: #1D4ED8; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 6px;">Makanan Siap Santap</span>
+                </div>
+                <div style="font-size: 13px; color: #1E293B; line-height: 1.5;" id="preview_modal_desc">-</div>
+                <div id="preview_modal_note_box" style="margin-top: 8px; padding: 8px 12px; background: #F8FAFC; border-left: 3px solid #CBD5E1; border-radius: 0 6px 6px 0; font-size: 12px; color: #475569; display: none;">
+                    <strong>Catatan:</strong> <span id="preview_modal_note">-</span>
                 </div>
             </div>
         </div>
 
-        <div style="padding: 12px 20px; background: #F8FAFC; border-top: 1px solid #F1F5F9; display: flex; justify-content: flex-end;">
-            <button type="button" onclick="closePreviewModal()" class="btn-secondary" style="padding: 7px 16px; font-size: 12.5px;">
+        <div style="padding: 12px 22px; background: #F8FAFC; border-top: 1px solid #F1F5F9; display: flex; justify-content: flex-end;">
+            <button type="button" onclick="closePreviewModal()" class="btn-secondary" style="padding: 8px 18px; font-size: 13px;">
                 Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Warning Validasi Form Tambah Hasil (Gaya Konsisten) --}}
+<div id="modalHasilWarning" class="modal-backdrop modal-backdrop-custom" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px); z-index: 100005; align-items: center; justify-content: center; padding: 16px;" onclick="if(event.target === this) closeHasilWarningModal()">
+    <div style="background: #FFFFFF; width: 100%; max-width: 440px; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.22); text-align: center;" onclick="event.stopPropagation()">
+        <div style="padding: 24px 22px 20px;">
+            <div style="width: 48px; height: 48px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; background: #FEF3C7; color: #D97706;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <h3 id="hasilWarningTitle" style="margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #071E49;">Data Form Belum Lengkap</h3>
+            <p id="hasilWarningMessage" style="margin: 0; font-size: 13px; color: #475569; line-height: 1.5;">Mohon lengkapi bagian berikut sebelum menyimpan hasil produksi:</p>
+            <div id="hasilWarningDetails" style="display: none; margin-top: 12px; text-align: left; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #92400E; max-height: 170px; overflow-y: auto;"></div>
+        </div>
+        <div style="padding: 12px 20px; background: #FAFAFA; border-top: 1px solid #F1F5F9; display: flex; align-items: center; justify-content: center;">
+            <button type="button" onclick="closeHasilWarningModal()" class="btn-primary" style="font-size: 12.5px; padding: 8px 24px;">
+                Mengerti
             </button>
         </div>
     </div>

@@ -228,7 +228,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" style="text-align: center; color: #94A3B8; padding: 24px;">Tidak ada item bahan dalam resep ini.</td>
+                                <td colspan="6" class="batch-table-empty">Tidak ada item bahan dalam resep ini.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -291,7 +291,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" style="text-align: center; color: #94A3B8; padding: 24px;">Belum ada baris pemakaian lot yang tercatat.</td>
+                                <td colspan="7" class="batch-table-empty">Belum ada baris pemakaian lot yang tercatat.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -324,7 +324,7 @@
             </div>
 
             @if ($batch->processingSteps->isEmpty())
-                <div style="text-align: center; padding: 32px; color: #64748B; background: #F8FAFC; border-radius: 10px;">
+                <div class="batch-empty-box">
                     Belum ada tahap pengolahan yang dicatat untuk batch ini.
                 </div>
             @else
@@ -490,7 +490,7 @@
                     </div>
                 </div>
             @else
-                <div style="text-align: center; padding: 24px; color: #64748B; background: #F8FAFC; border-radius: 10px;">
+                <div class="batch-empty-box">
                     Hasil porsi belum dicatat. Pencatatan hasil dapat dilakukan di laman Hasil setelah semua tahapan pengolahan selesai.
                 </div>
             @endif
@@ -501,15 +501,8 @@
     <div id="tab-pengiriman" class="tab-content-panel">
         <div class="detail-card">
             <h2 class="detail-card-title">Daftar Pengiriman Batch</h2>
-            <div style="text-align: center; padding: 36px 20px; color: #64748B; background: #F8FAFC; border-radius: 10px;">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color: #94A3B8; margin-bottom: 10px;">
-                    <rect x="1" y="3" width="15" height="13"></rect>
-                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
-                    <circle cx="5.5" cy="18.5" r="2.5"></circle>
-                    <circle cx="18.5" cy="18.5" r="2.5"></circle>
-                </svg>
-                <div style="font-weight: 600; font-size: 14px; color: #071E49;">Belum Ada Surat Jalan / Distribusi</div>
-                <p style="font-size: 12.5px; margin: 4px 0 0;">Pengiriman batch ini ke titik sekolah / penerima akan tercatat otomatis saat pengiriman diterbitkan.</p>
+            <div class="batch-empty-box">
+                Belum ada surat jalan atau pengiriman distribusi yang tercatat untuk batch ini.
             </div>
         </div>
     </div>
@@ -529,7 +522,7 @@
                     </div>
                 </div>
             @else
-                <div style="text-align: center; padding: 36px 20px; color: #64748B; background: #F8FAFC; border-radius: 10px;">
+                <div class="batch-empty-box">
                     Tidak ada catatan limbah atau susut khusus untuk batch produksi ini.
                 </div>
             @endif
@@ -545,7 +538,7 @@
             </p>
 
             <div style="display: flex; flex-direction: column; gap: 16px;">
-                @foreach ($batch->materialUsages as $u)
+                @forelse ($batch->materialUsages as $u)
                     @php
                         $lot = $u->lot;
                         $rcv = $lot?->receivingItem?->receiving;
@@ -585,7 +578,11 @@
                             </div>
                         </div>
                     </div>
-                @endforeach
+                @empty
+                    <div class="batch-empty-box">
+                        Belum ada data pemakaian lot bahan yang dapat ditelusuri untuk batch ini.
+                    </div>
+                @endforelse
             </div>
         </div>
 
@@ -622,7 +619,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" style="text-align: center; color: #94A3B8; padding: 20px;">Belum ada catatan aktivitas audit.</td>
+                                <td colspan="4" class="batch-table-empty">Belum ada catatan aktivitas audit.</td>
                             </tr>
                         @endforelse
                     </tbody>

@@ -224,12 +224,15 @@ class PengirimanTest extends TestCase
             'status' => 'ready',
         ]);
 
+        Storage::fake('public');
+
         $payload = [
             'production_batch_id' => $batch->id,
             'destination_id' => $this->destination->id,
             'portions_sent' => 100,
             'distributed_at' => Carbon::now()->format('Y-m-d\TH:i'),
             'status' => 'planned',
+            'evidence_file' => UploadedFile::fake()->image('bukti_muat.jpg'),
         ];
 
         $response = $this->actingAs($this->staff, 'staff')
@@ -261,12 +264,15 @@ class PengirimanTest extends TestCase
             'status' => 'ready',
         ]);
 
+        Storage::fake('public');
+
         $payload = [
             'production_batch_id' => $batch->id,
             'destination_id' => $this->destination->id,
             'portions_sent' => 150, // Melebihi actual_porsi (100)
             'distributed_at' => Carbon::now()->format('Y-m-d\TH:i'),
             'status' => 'planned',
+            'evidence_file' => UploadedFile::fake()->image('bukti_limit.jpg'),
         ];
 
         $response = $this->actingAs($this->staff, 'staff')
@@ -277,6 +283,33 @@ class PengirimanTest extends TestCase
             'production_batch_id' => $batch->id,
             'portions_sent' => 150,
         ]);
+    }
+
+    public function test_store_requires_evidence_file(): void
+    {
+        $batch = ProductionBatch::create([
+            'menu_id' => $this->menu->id,
+            'recipe_id' => $this->recipe->id,
+            'id_sppg' => $this->sppg->id_sppg,
+            'created_by' => $this->staff->id,
+            'batch_code' => 'BATCH-NOFOTO-'.uniqid(),
+            'production_date' => Carbon::today(),
+            'target_porsi' => 100,
+            'actual_porsi' => 100,
+            'total_cost' => 500000,
+            'status' => 'ready',
+        ]);
+
+        $response = $this->actingAs($this->staff, 'staff')
+            ->post(route('staff.pengiriman.store'), [
+                'production_batch_id' => $batch->id,
+                'destination_id' => $this->destination->id,
+                'portions_sent' => 50,
+                'distributed_at' => Carbon::now()->format('Y-m-d\TH:i'),
+                'status' => 'planned',
+            ]);
+
+        $response->assertSessionHasErrors(['evidence_file']);
     }
 
     public function test_staff_can_mark_shipment_as_sent_and_updates_batch_status(): void

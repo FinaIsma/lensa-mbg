@@ -378,13 +378,16 @@ class ProductionBatchTest extends TestCase
 
         $this->assertEquals('confirmed', $batch->status);
 
-        // Tambah tahap pertama
+        Storage::fake('public');
+
+        // Tambah tahap pertama (wajib menyertakan foto bukti aktivitas)
         $response = $this->actingAs($this->staff, 'staff')
             ->post(route('staff.pengolahan.step.store'), [
                 'production_batch_id' => $batch->id,
                 'step_name' => 'Persiapan bahan & Pencucian',
                 'started_at' => Carbon::now()->format('Y-m-d\TH:i'),
                 'note' => 'Bahan ditimbang dan dibersihkan',
+                'evidence_files' => [UploadedFile::fake()->image('tahap1.jpg')],
             ]);
 
         $response->assertSessionHas('success');
@@ -732,5 +735,208 @@ class ProductionBatchTest extends TestCase
             ->get();
 
         $this->assertCount(2, $evidences);
+    }
+
+    public function test_essential_steps_status_prefers_completed_pengemasan_with_photo_over_older_duplicate(): void
+    {
+        $batch = ProductionBatch::create([
+            'menu_id' => $this->menu->id,
+            'recipe_id' => $this->recipe->id,
+            'id_sppg' => $this->sppg->id_sppg,
+            'created_by' => $this->staff->id,
+            'batch_code' => ProductionBatch::generateBatchCode($this->sppg->id_sppg, date('Y-m-d')),
+            'production_date' => date('Y-m-d'),
+            'target_porsi' => 100,
+            'status' => 'processing',
+            'is_locked' => true,
+        ]);
+
+        $persiapan = ProcessingStep::create([
+            'production_batch_id' => $batch->id,
+            'recorded_by' => $this->staff->id,
+            'step_name' => 'Persiapan bahan',
+            'started_at' => Carbon::now()->subHours(3),
+            'ended_at' => Carbon::now()->subHours(2),
+            'status' => 'done',
+        ]);
+
+        $pemasakan = ProcessingStep::create([
+            'production_batch_id' => $batch->id,
+            'recorded_by' => $this->staff->id,
+            'step_name' => 'Pemasakan/Pengolahan',
+            'started_at' => Carbon::now()->subHours(2),
+            'ended_at' => Carbon::now()->subHour(),
+            'status' => 'done',
+        ]);
+
+        // Duplicate pengemasan tanpa foto yang lebih lama
+        ProcessingStep::create([
+            'production_batch_id' => $batch->id,
+            'recorded_by' => $this->staff->id,
+            'step_name' => 'Pengemasan',
+            'started_at' => Carbon::now()->subMinutes(50),
+            'ended_at' => Carbon::now()->subMinutes(40),
+            'status' => 'done',
+        ]);
+
+        // Pengemasan baru yang sudah selesai + punya foto
+        $pengemasanLengkap = ProcessingStep::create([
+            'production_batch_id' => $batch->id,
+            'recorded_by' => $this->staff->id,
+            'step_name' => 'Pengemasan',
+            'started_at' => Carbon::now()->subMinutes(30),
+            'ended_at' => Carbon::now()->subMinutes(10),
+            'status' => 'done',
+        ]);
+
+        foreach ([$persiapan, $pemasakan, $pengemasanLengkap] as $step) {
+            Evidence::create([
+                'uploaded_by' => $this->staff->id,
+                'evidenceable_type' => 'processing_steps',
+                'evidenceable_id' => $step->id,
+                'file_path' => 'evidences/processing/test_'.$step->id.'.jpg',
+                'file_type' => 'image/jpeg',
+                'description' => 'Foto bukti',
+                'is_public' => true,
+                'uploaded_at' => now(),
+            ]);
+        }
+
+        $batch->load('processingSteps.evidences');
+        $status = $batch->essential_steps_status;
+
+        $this->assertTrue($status['pengemasan']['is_complete']);
+        $this->assertTrue($status['all_complete']);
+        $this->assertEquals($pengemasanLengkap->id, $status['pengemasan']['step']->id);
+
+        $response = $this->actingAs($this->staff, 'staff')
+            ->post(route('staff.pengolahan.batch.complete', $batch->id));
+
+        $response->assertRedirect(route('staff.hasil.index', ['batch_id' => $batch->id]));
+    }
+
+    public function test_complete_batch_rejects_when_extra_step_still_in_progress(): void
+    {
+        $batch = ProductionBatch::create([
+            'menu_id' => $this->menu->id,
+            'recipe_id' => $this->recipe->id,
+            'id_sppg' => $this->sppg->id_sppg,
+            'created_by' => $this->staff->id,
+            'batch_code' => ProductionBatch::generateBatchCode($this->sppg->id_sppg, date('Y-m-d')),
+            'production_date' => date('Y-m-d'),
+            'target_porsi' => 100,
+            'status' => 'processing',
+            'is_locked' => true,
+        ]);
+
+        foreach (['Persiapan bahan', 'Pemasakan/Pengolahan', 'Pengemasan'] as $idx => $name) {
+            $step = ProcessingStep::create([
+                'production_batch_id' => $batch->id,
+                'recorded_by' => $this->staff->id,
+                'step_name' => $name,
+                'started_at' => Carbon::now()->subHours(3 - $idx),
+                'ended_at' => Carbon::now()->subHours(2 - $idx),
+                'status' => 'done',
+            ]);
+
+            Evidence::create([
+                'uploaded_by' => $this->staff->id,
+                'evidenceable_type' => 'processing_steps',
+                'evidenceable_id' => $step->id,
+                'file_path' => 'evidences/processing/test_'.$step->id.'.jpg',
+                'file_type' => 'image/jpeg',
+                'description' => 'Foto bukti',
+                'is_public' => true,
+                'uploaded_at' => now(),
+            ]);
+        }
+
+        ProcessingStep::create([
+            'production_batch_id' => $batch->id,
+            'recorded_by' => $this->staff->id,
+            'step_name' => 'Pencucian',
+            'started_at' => Carbon::now()->subMinutes(15),
+            'status' => 'in_progress',
+        ]);
+
+        $response = $this->actingAs($this->staff, 'staff')
+            ->post(route('staff.pengolahan.batch.complete', $batch->id));
+
+        $response->assertSessionHas('error');
+    }
+
+    public function test_pengolahan_index_renders_upload_documentation_without_plus_sign(): void
+    {
+        $batch = ProductionBatch::create([
+            'menu_id' => $this->menu->id,
+            'recipe_id' => $this->recipe->id,
+            'id_sppg' => $this->sppg->id_sppg,
+            'created_by' => $this->staff->id,
+            'batch_code' => ProductionBatch::generateBatchCode($this->sppg->id_sppg, date('Y-m-d')),
+            'production_date' => date('Y-m-d'),
+            'target_porsi' => 100,
+            'status' => 'processing',
+            'is_locked' => true,
+        ]);
+
+        ProcessingStep::create([
+            'production_batch_id' => $batch->id,
+            'recorded_by' => $this->staff->id,
+            'step_name' => 'Pengemasan',
+            'started_at' => Carbon::now()->subMinutes(20),
+            'status' => 'in_progress',
+        ]);
+
+        $response = $this->actingAs($this->staff, 'staff')
+            ->get(route('staff.pengolahan.index', ['batch_id' => $batch->id]));
+
+        $response->assertStatus(200);
+        $response->assertSee('<span>Foto Dokumentasi</span>', false);
+        $response->assertDontSee('<span>+ Foto Dokumentasi</span>', false);
+    }
+
+    public function test_pengolahan_index_can_view_finished_batches_by_status_or_batch_id(): void
+    {
+        $batch = ProductionBatch::create([
+            'menu_id' => $this->menu->id,
+            'recipe_id' => $this->recipe->id,
+            'id_sppg' => $this->sppg->id_sppg,
+            'created_by' => $this->staff->id,
+            'batch_code' => ProductionBatch::generateBatchCode($this->sppg->id_sppg, date('Y-m-d')),
+            'production_date' => date('Y-m-d'),
+            'target_porsi' => 120,
+            'actual_porsi' => 118,
+            'status' => 'ready',
+            'is_locked' => true,
+        ]);
+
+        ProcessingStep::create([
+            'production_batch_id' => $batch->id,
+            'recorded_by' => $this->staff->id,
+            'step_name' => 'Pemasakan/Pengolahan',
+            'started_at' => Carbon::now()->subHours(2),
+            'ended_at' => Carbon::now()->subHour(),
+            'status' => 'done',
+        ]);
+
+        // Filter status=selesai menampilkan batch yang sudah selesai diolah (ringkas secara default)
+        $resStatus = $this->actingAs($this->staff, 'staff')
+            ->get(route('staff.pengolahan.index', ['status' => 'selesai']));
+        $resStatus->assertStatus(200);
+        $resStatus->assertSee($batch->batch_code);
+        $resStatus->assertSee('batch-card-summary', false);
+        $resStatus->assertSee('batch-card-details', false);
+        $resStatus->assertSee('aria-expanded="false"', false);
+        $resStatus->assertSee('toggleBatchProcessCard', false);
+        $resStatus->assertSee('Proses Pengolahan Telah Selesai');
+
+        // Pilih batch spesifik menampilkan batch tersebut dalam keadaan terbuka meskipun sudah selesai
+        $resBatch = $this->actingAs($this->staff, 'staff')
+            ->get(route('staff.pengolahan.index', ['batch_id' => $batch->id]));
+        $resBatch->assertStatus(200);
+        $resBatch->assertSee($batch->batch_code);
+        $resBatch->assertSee('batch-processing-card is-expanded', false);
+        $resBatch->assertSee('aria-expanded="true"', false);
+        $resBatch->assertSee('Lihat Hasil &amp; Uji Fisik', false);
     }
 }

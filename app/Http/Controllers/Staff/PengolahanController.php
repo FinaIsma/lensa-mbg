@@ -29,25 +29,34 @@ class PengolahanController extends Controller
 
         $dateFilter = $request->input('date');
         $batchIdFilter = $request->input('batch_id');
+        $statusFilter = trim((string) $request->input('status', 'aktif'));
+
+        $allowedStatuses = ['confirmed', 'processing', 'ready', 'distributed', 'completed'];
 
         $query = ProductionBatch::query()
             ->with([
                 'menu',
                 'recipe',
                 'creator',
+                'preDistributionCheck',
                 'processingSteps' => function ($q) {
                     $q->orderBy('started_at', 'asc')->with(['recorder', 'evidences']);
                 },
             ])
-            ->where('id_sppg', $idSppg)
-            ->whereIn('status', ['confirmed', 'processing']);
+            ->where('id_sppg', $idSppg);
+
+        if ($batchIdFilter) {
+            $query->where('id', $batchIdFilter)->whereIn('status', $allowedStatuses);
+        } elseif ($statusFilter === 'selesai') {
+            $query->whereIn('status', ['ready', 'distributed', 'completed']);
+        } elseif ($statusFilter === 'semua') {
+            $query->whereIn('status', $allowedStatuses);
+        } else {
+            $query->whereIn('status', ['confirmed', 'processing']);
+        }
 
         if ($dateFilter) {
             $query->whereDate('production_date', $dateFilter);
-        }
-
-        if ($batchIdFilter) {
-            $query->where('id', $batchIdFilter);
         }
 
         $today = Carbon::today()->toDateString();
@@ -68,9 +77,18 @@ class PengolahanController extends Controller
             'total_aktif' => ProductionBatch::where('id_sppg', $idSppg)->whereIn('status', ['confirmed', 'processing'])->count(),
         ];
 
-        // Daftar batch aktif untuk dropdown filter (prioritas hari ini dan terbaru)
+        // Daftar batch aktif untuk modal Tambah Tahap
         $activeBatchOptions = ProductionBatch::where('id_sppg', $idSppg)
             ->whereIn('status', ['confirmed', 'processing'])
+            ->with('menu')
+            ->orderByRaw('CASE WHEN production_date = ? THEN 0 ELSE 1 END', [$today])
+            ->orderBy('production_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        // Daftar semua batch (aktif & sudah selesai olah) untuk dropdown filter Pilih Batch
+        $allBatchFilterOptions = ProductionBatch::where('id_sppg', $idSppg)
+            ->whereIn('status', $allowedStatuses)
             ->with('menu')
             ->orderByRaw('CASE WHEN production_date = ? THEN 0 ELSE 1 END', [$today])
             ->orderBy('production_date', 'desc')
@@ -81,8 +99,10 @@ class PengolahanController extends Controller
             'batches',
             'stats',
             'activeBatchOptions',
+            'allBatchFilterOptions',
             'dateFilter',
-            'batchIdFilter'
+            'batchIdFilter',
+            'statusFilter'
         ));
     }
 
@@ -100,9 +120,13 @@ class PengolahanController extends Controller
             'step_name' => ['required', 'string', 'max:150'],
             'started_at' => ['required', 'date'],
             'note' => ['nullable', 'string', 'max:1000'],
-            'evidence_file' => ['nullable', 'file', 'image', 'max:10240'],
-            'evidence_files' => ['nullable', 'array'],
+            'evidence_file' => ['nullable', 'required_without:evidence_files', 'file', 'image', 'max:10240'],
+            'evidence_files' => ['nullable', 'required_without:evidence_file', 'array', 'min:1'],
             'evidence_files.*' => ['file', 'image', 'max:10240'],
+        ], [
+            'evidence_file.required_without' => 'Foto bukti aktivitas wajib diunggah (minimal 1 foto).',
+            'evidence_files.required_without' => 'Foto bukti aktivitas wajib diunggah (minimal 1 foto).',
+            'evidence_files.min' => 'Foto bukti aktivitas wajib diunggah (minimal 1 foto).',
         ]);
 
         try {
@@ -206,7 +230,7 @@ class PengolahanController extends Controller
                 }
 
                 $endedAt = Carbon::parse($validated['ended_at']);
-                if ($endedAt->lt($step->started_at)) {
+                if ($endedAt->copy()->startOfMinute()->lt($step->started_at->copy()->startOfMinute())) {
                     throw new \InvalidArgumentException('Waktu selesai tidak boleh lebih awal dari waktu mulai.');
                 }
 
@@ -373,6 +397,22 @@ class PengolahanController extends Controller
             }
 
             $msg = 'Proses pengolahan belum lengkap: '.implode(', ', $missing).'. Ketiga tahap penting wajib berstatus selesai dan memiliki foto dokumentasi.';
+
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+
+            return back()->with('error', $msg);
+        }
+
+        $unfinishedSteps = $batch->processingSteps
+            ->where('status', '!=', 'done')
+            ->pluck('step_name')
+            ->values()
+            ->all();
+
+        if (! empty($unfinishedSteps)) {
+            $msg = 'Masih ada tahap pengolahan yang belum diselesaikan: '.implode(', ', $unfinishedSteps).'. Selesaikan seluruh tahap terlebih dahulu sebelum mencatat hasil.';
 
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);

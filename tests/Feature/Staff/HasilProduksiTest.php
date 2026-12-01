@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Staff;
 
+use App\Models\Evidence;
 use App\Models\Menu;
 use App\Models\ProcessingStep;
 use App\Models\ProductionBatch;
@@ -89,6 +90,32 @@ class HasilProduksiTest extends TestCase
         ]);
     }
 
+    private function seedCompletedEssentialSteps(ProductionBatch $batch): void
+    {
+        foreach (['Persiapan Bahan', 'Pemasakan', 'Pengemasan'] as $idx => $stepName) {
+            $step = ProcessingStep::create([
+                'production_batch_id' => $batch->id,
+                'step_name' => $stepName,
+                'step_order' => $idx + 1,
+                'status' => 'done',
+                'recorded_by' => $this->staff->id,
+                'started_at' => now()->subHours(3 - $idx),
+                'ended_at' => now()->subHours(2 - $idx),
+            ]);
+
+            Evidence::create([
+                'uploaded_by' => $this->staff->id,
+                'evidenceable_type' => 'processing_steps',
+                'evidenceable_id' => $step->id,
+                'file_path' => 'evidence/processing/step_'.$step->id.'.jpg',
+                'file_type' => 'image/jpeg',
+                'description' => 'Foto tahap '.$stepName,
+                'is_public' => true,
+                'uploaded_at' => now(),
+            ]);
+        }
+    }
+
     public function test_halaman_hasil_produksi_dapat_diakses_dan_menampilkan_data(): void
     {
         $response = $this->actingAs($this->staff, 'staff')
@@ -115,15 +142,7 @@ class HasilProduksiTest extends TestCase
             'status' => 'processing',
         ]);
 
-        ProcessingStep::create([
-            'production_batch_id' => $batch->id,
-            'step_name' => 'Pemasakan',
-            'step_order' => 1,
-            'status' => 'done',
-            'recorded_by' => $this->staff->id,
-            'started_at' => now()->subHours(2),
-            'ended_at' => now()->subHour(),
-        ]);
+        $this->seedCompletedEssentialSteps($batch);
 
         $checkedAt = now()->format('Y-m-d\TH:i');
         $estimatedDist = now()->addMinutes(30)->format('Y-m-d\TH:i');
@@ -189,15 +208,7 @@ class HasilProduksiTest extends TestCase
             'status' => 'processing',
         ]);
 
-        ProcessingStep::create([
-            'production_batch_id' => $batch->id,
-            'step_name' => 'Pemasakan',
-            'step_order' => 1,
-            'status' => 'done',
-            'recorded_by' => $this->staff->id,
-            'started_at' => now()->subHours(2),
-            'ended_at' => now()->subHour(),
-        ]);
+        $this->seedCompletedEssentialSteps($batch);
 
         $checkedAt = now()->format('Y-m-d\TH:i');
         // Waktu kritis dibuat sebelum jam uji fisik (tidak valid)
@@ -235,15 +246,7 @@ class HasilProduksiTest extends TestCase
             'status' => 'processing',
         ]);
 
-        ProcessingStep::create([
-            'production_batch_id' => $batch->id,
-            'step_name' => 'Pemasakan',
-            'step_order' => 1,
-            'status' => 'done',
-            'recorded_by' => $this->staff->id,
-            'started_at' => now()->subHours(2),
-            'ended_at' => now()->subHour(),
-        ]);
+        $this->seedCompletedEssentialSteps($batch);
 
         $checkedAt = now()->format('Y-m-d\TH:i');
         $consumeBy = now()->addHours(4)->format('Y-m-d\TH:i');
@@ -273,5 +276,56 @@ class HasilProduksiTest extends TestCase
             'nutritionist_id' => null,
             'nutritionist_name' => 'Dr. Maya Kartika, M.Gz',
         ]);
+    }
+
+    public function test_simpan_hasil_produksi_dengan_banyak_foto_bukti_dan_detail_terkirim(): void
+    {
+        $batch = ProductionBatch::create([
+            'id_sppg' => $this->sppg->id_sppg,
+            'created_by' => $this->staff->id,
+            'menu_id' => $this->menu->id,
+            'recipe_id' => $this->recipe->id,
+            'batch_code' => 'BATCH-MULTI-'.uniqid(),
+            'production_date' => now()->toDateString(),
+            'target_porsi' => 50,
+            'status' => 'processing',
+        ]);
+
+        $this->seedCompletedEssentialSteps($batch);
+
+        $payload = [
+            'production_batch_id' => $batch->id,
+            'form_type' => 'makanan_siap_santap',
+            'portions_ready' => 50,
+            'nutritionist_name' => 'Fadhilah Ayu, S.Gz',
+            'checked_at' => now()->format('Y-m-d\TH:i'),
+            'consume_by' => now()->addHours(4)->format('Y-m-d\TH:i'),
+            'reported_condition' => 'Lolos Uji Fisik: Lengkap & Layak',
+            'note' => "Baris 1 catatan\nBaris 2 dengan \"tanda kutip\"",
+            'evidence_files' => [
+                UploadedFile::fake()->image('foto1.jpg'),
+                UploadedFile::fake()->image('foto2.jpg'),
+            ],
+            'is_public' => 1,
+        ];
+
+        $response = $this->actingAs($this->staff, 'staff')
+            ->post(route('staff.hasil.store'), $payload);
+
+        $response->assertRedirect(route('staff.hasil.index'));
+        $response->assertSessionHas('success');
+
+        $batch->refresh();
+        $check = $batch->preDistributionCheck;
+        $this->assertNotNull($check);
+        $this->assertCount(2, $check->evidences);
+
+        $indexResponse = $this->actingAs($this->staff, 'staff')
+            ->get(route('staff.hasil.index'));
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('Keterangan:');
+        $indexResponse->assertDontSee('Keterangan Status:');
+        $indexResponse->assertSee($batch->batch_code);
+        $indexResponse->assertSee('hasilDetailRecords');
     }
 }

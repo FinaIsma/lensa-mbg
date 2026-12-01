@@ -144,29 +144,24 @@
         {{-- Legend Keterangan Warna Status Produksi --}}
         <div class="hasil-legend-bar">
             <div class="hasil-legend-title">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="12" y1="16" x2="12" y2="12"></line>
-                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                </svg>
-                <span>Keterangan Status:</span>
+                <span>Keterangan:</span>
             </div>
             <div class="hasil-legend-list">
                 <div class="hasil-legend-item" title="Batch dalam tahap pengolahan atau siap didistribusikan">
                     <span class="legend-color-dot is-ordered"></span>
-                    <span class="legend-text"><strong>Kuning:</strong> Pengolahan / Siap Distribusi</span>
+                    <span class="legend-text">Pengolahan / Siap Distribusi</span>
                 </div>
                 <div class="hasil-legend-item" title="Batch telah selesai diproduksi dan didistribusikan">
                     <span class="legend-color-dot is-received"></span>
-                    <span class="legend-text"><strong>Hijau:</strong> Selesai</span>
+                    <span class="legend-text">Selesai</span>
                 </div>
                 <div class="hasil-legend-item" title="Draft batch produksi baru">
                     <span class="legend-color-dot is-draft"></span>
-                    <span class="legend-text"><strong>Abu-abu:</strong> Draft</span>
+                    <span class="legend-text">Draft</span>
                 </div>
                 <div class="hasil-legend-item" title="Batch produksi dibatalkan">
                     <span class="legend-color-dot is-cancelled"></span>
-                    <span class="legend-text"><strong>Merah:</strong> Dibatalkan</span>
+                    <span class="legend-text">Dibatalkan</span>
                 </div>
             </div>
         </div>
@@ -176,6 +171,7 @@
             <table class="pemasok-table hasil-table">
                 <thead>
                     <tr>
+                        <th class="col-status is-center" aria-label="Status"></th>
                         <th class="col-batch">Batch</th>
                         <th class="col-menu">Menu</th>
                         <th class="col-target is-center">Target</th>
@@ -184,26 +180,71 @@
                         <th class="col-kondisi">Uji Fisik &amp; Kondisi</th>
                         <th class="col-ahli-gizi">Ahli Gizi</th>
                         <th class="col-waktu">Waktu QC &amp;<br>Batas Kritis</th>
-                        <th class="col-status is-center">Status</th>
                         <th class="col-aksi is-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
+                    @php
+                        $hasilDetailRecords = [];
+                    @endphp
                     @forelse ($batches as $batch)
                         @php
                             $check = $batch->preDistributionCheck;
                             $porsiSiap = $batch->actual_porsi ?? $check?->portions_ready ?? 0;
                             $susut = max(0, $batch->target_porsi - $porsiSiap);
-                            $evidence = $check?->evidences->first();
+                            $surplus = max(0, $porsiSiap - $batch->target_porsi);
                             $hasRecordedLoss = isset($recordedLossBatchIds[$batch->id]);
                             $nutritionistName = $check?->effective_nutritionist_name ?? ($check?->checker?->nama ?? 'Tenaga Gizi');
+                            $checkerName = $check?->checker?->nama ?? '-';
                             $checkedAtStr = $check?->checked_at ? $check->checked_at->format('d/m/Y, H:i') . ' WIB' : '-';
                             $estimatedDistStr = $check?->estimated_distribution_at ? $check->estimated_distribution_at->format('H:i') . ' WIB' : '-';
                             $consumeByStr = $check?->consume_by ? $check->consume_by->format('H:i') . ' WIB' : 'Maks. 4 Jam Pasca Masak';
                             $formTypeLabel = $check?->form_type_label ?? 'Makanan Siap Santap';
+                            $evidencesList = $check
+                                ? $check->evidences->map(fn ($ev) => [
+                                    'url' => $ev->url,
+                                    'description' => $ev->description ?? '',
+                                    'is_public' => (bool) $ev->is_public,
+                                ])->values()->all()
+                                : [];
+
+                            $hasilDetailRecords[$batch->id] = [
+                                'batch_id' => $batch->id,
+                                'batch_code' => $batch->batch_code,
+                                'menu_nama' => $batch->menu?->nama ?? '-',
+                                'ukuran_porsi' => 'Porsi ' . ucfirst($batch->recipe?->ukuran_porsi ?? 'Standar'),
+                                'production_date' => $batch->production_date ? $batch->production_date->format('d/m/Y') : '-',
+                                'status_label' => $batch->status_label,
+                                'status_badge_class' => $batch->status_badge_class,
+                                'target_porsi' => (int) $batch->target_porsi,
+                                'portions_ready' => (int) $porsiSiap,
+                                'susut' => (int) $susut,
+                                'surplus' => (int) $surplus,
+                                'form_type_label' => $formTypeLabel,
+                                'physical_test_status' => $check?->physical_test_status ?? 'passed',
+                                'physical_test_matrix' => $check?->physical_test_matrix ?? \App\Models\PreDistributionCheck::DEFAULT_PHYSICAL_MATRIX,
+                                'reported_condition' => $check?->reported_condition ?? '-',
+                                'note' => $check?->note ?? '',
+                                'nutritionist_name' => $nutritionistName,
+                                'checker_name' => $checkerName,
+                                'checked_at' => $checkedAtStr,
+                                'estimated_distribution_at' => $estimatedDistStr,
+                                'consume_by' => $consumeByStr,
+                                'evidences' => $evidencesList,
+                            ];
                         @endphp
                         <tr>
-                            {{-- 1. Batch (Format Sempit & Adaptif) --}}
+                            {{-- 1. Titik Indikator Status (Kiri, Kecil & Tanpa Judul Kolom) --}}
+                            <td class="col-status is-center">
+                                <div style="display: flex; justify-content: center; align-items: center; padding-top: 3px;">
+                                    <span class="chip-status badge-status badge-compact {{ $batch->status_badge_class }}" title="Status: {{ $batch->status_label }}" aria-label="{{ $batch->status_label }}">
+                                        <span class="chip-dot status-dot"></span>
+                                        <span class="sr-only">{{ $batch->status_label }}</span>
+                                    </span>
+                                </div>
+                            </td>
+
+                            {{-- 2. Batch (Format Sempit & Adaptif) --}}
                             <td class="col-batch">
                                 <a href="{{ route('staff.batches.show', $batch->id) }}" class="pemasok-name-link hasil-batch-link" title="Detail Batch: {{ $batch->batch_code }}">
                                     {!! str_replace('-', '-<wbr>', e($batch->batch_code)) !!}
@@ -297,33 +338,12 @@
                                 @endif
                             </td>
 
-                            {{-- 9. Status (Compact Indicator dengan Keterangan di Atas Tabel) --}}
-                            <td class="col-status is-center">
-                                <div style="display: flex; justify-content: center; align-items: center;">
-                                    <span class="chip-status badge-status badge-compact {{ $batch->status_badge_class }}" title="Status: {{ $batch->status_label }}" aria-label="{{ $batch->status_label }}">
-                                        <span class="chip-dot status-dot"></span>
-                                        <span class="sr-only">{{ $batch->status_label }}</span>
-                                    </span>
-                                </div>
-                            </td>
-
                             {{-- 10. Aksi: Lihat Detail QC & Bukti --}}
                             <td class="col-aksi is-center" style="white-space: nowrap;">
                                 <div class="pemasok-actions-group action-buttons-group" style="justify-content: center;">
-                                    <button type="button" 
-                                            class="btn-pemasok-detail btn-action-icon" 
-                                            onclick="showEvidencePreview(
-                                                '{{ $evidence ? $evidence->url : '' }}',
-                                                '{{ $batch->batch_code }}',
-                                                '{{ addslashes($check?->reported_condition ?? '') }}',
-                                                {{ ($evidence && $evidence->is_public) ? 'true' : 'false' }},
-                                                '{{ $checkedAtStr }}',
-                                                '{{ $estimatedDistStr }}',
-                                                '{{ $consumeByStr }}',
-                                                '{{ addslashes($nutritionistName) }}',
-                                                '{{ addslashes($formTypeLabel) }}',
-                                                '{{ addslashes($check?->note ?? '') }}'
-                                            )"
+                                    <button type="button"
+                                            class="btn-pemasok-detail btn-action-icon"
+                                            onclick="openHasilDetailModal({{ $batch->id }})"
                                             title="Lihat Detail Hasil, Uji Fisik &amp; Batas Kritis"
                                             aria-label="Lihat Detail">
                                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events: none;">
@@ -363,6 +383,8 @@
 
 @push('scripts')
 <script>
+    window.hasilDetailRecords = @json($hasilDetailRecords);
+
     // Prompt otomatis catat susut jika baru saja simpan hasil dengan susut > 0
     @if (session('prompt_susut_batch_id'))
         document.addEventListener('DOMContentLoaded', function() {

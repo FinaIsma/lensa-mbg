@@ -210,23 +210,42 @@ class ProductionBatch extends Model
             ? $this->processingSteps
             : $this->processingSteps()->with('evidences')->get();
 
-        $stepPersiapan = $steps->first(function ($s) {
-            $n = strtolower($s->step_name ?? '');
+        $steps->each(fn (ProcessingStep $step) => $step->loadMissing('evidences'));
 
-            return str_contains($n, 'persiapan') || str_contains($n, 'bahan');
-        });
+        $containsAny = static function (?string $stepName, array $keywords): bool {
+            $normalized = strtolower(trim((string) $stepName));
+            if ($normalized === '') {
+                return false;
+            }
 
-        $stepPemasakan = $steps->first(function ($s) {
-            $n = strtolower($s->step_name ?? '');
+            foreach ($keywords as $keyword) {
+                if (str_contains($normalized, $keyword)) {
+                    return true;
+                }
+            }
 
-            return str_contains($n, 'masak') || str_contains($n, 'olah');
-        });
+            return false;
+        };
 
-        $stepPengemasan = $steps->first(function ($s) {
-            $n = strtolower($s->step_name ?? '');
+        $pickBestStep = static function (array $keywords) use ($steps, $containsAny): ?ProcessingStep {
+            $candidates = $steps->filter(fn (ProcessingStep $s) => $containsAny($s->step_name, $keywords));
+            if ($candidates->isEmpty()) {
+                return null;
+            }
 
-            return str_contains($n, 'kemas') || str_contains($n, 'pack');
-        });
+            // Prioritaskan tahap yang sudah selesai DAN punya foto bukti,
+            // lalu yang sudah selesai, lalu yang sudah punya foto, lalu ID terbaru.
+            return $candidates->sortByDesc(function (ProcessingStep $s) {
+                $isDoneScore = $s->status === 'done' ? 2 : 0;
+                $hasPhotoScore = $s->evidences->isNotEmpty() ? 1 : 0;
+
+                return (($isDoneScore + $hasPhotoScore) * 10000000000) + ((int) $s->id);
+            })->first();
+        };
+
+        $stepPersiapan = $pickBestStep(['persiapan', 'nyiap', 'bahan', 'cuci', 'otong']);
+        $stepPemasakan = $pickBestStep(['masak', 'olah', 'periksa', 'eriksa', 'goreng', 'rebus', 'ukus', 'anggang', 'bakar', 'umis']);
+        $stepPengemasan = $pickBestStep(['pengemasan', 'mengemas', 'kemas', 'pack', 'porsi', 'bungkus', 'plating', 'wadah', 'pemaketan', 'ompreng', 'tray']);
 
         $checkStep = function (?ProcessingStep $step, string $label, string $defaultName) {
             $exists = $step !== null;

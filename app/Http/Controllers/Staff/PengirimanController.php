@@ -273,7 +273,7 @@ class PengirimanController extends Controller
             'portions_sent' => 'required|integer|min:1',
             'distributed_at' => 'required|date',
             'status' => 'required|in:planned,sent',
-            'evidence_file' => 'nullable|file|image|max:5120',
+            'evidence_file' => 'required|file|image|max:5120',
             'notes' => 'nullable|string|max:500',
         ], [
             'production_batch_id.required' => 'Pilih batch produksi yang akan dikirim.',
@@ -281,6 +281,7 @@ class PengirimanController extends Controller
             'portions_sent.required' => 'Masukkan jumlah porsi yang dikirim.',
             'portions_sent.min' => 'Jumlah porsi dikirim minimal 1 porsi.',
             'distributed_at.required' => 'Tentukan waktu pengiriman.',
+            'evidence_file.required' => 'Foto bukti dokumentasi distribusi wajib diunggah.',
             'evidence_file.image' => 'Bukti pengiriman harus berupa file gambar (JPG/PNG).',
             'evidence_file.max' => 'Ukuran file gambar maksimal 5MB.',
         ]);

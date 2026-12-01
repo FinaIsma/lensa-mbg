@@ -196,7 +196,9 @@ class HasilController extends Controller
             'physical_test_status' => ['nullable', 'string', 'in:passed,warning,failed'],
             'physical_test_matrix' => ['nullable', 'array'],
             'note' => ['nullable', 'string', 'max:1000'],
-            'evidence_file' => ['required', 'file', 'image', 'max:5120'], // minimal 1 foto, maks 5MB
+            'evidence_file' => ['nullable', 'required_without:evidence_files', 'file', 'image', 'max:5120'],
+            'evidence_files' => ['nullable', 'required_without:evidence_file', 'array', 'min:1'],
+            'evidence_files.*' => ['file', 'image', 'max:5120'],
             'is_public' => ['nullable', 'boolean'],
         ], [
             'production_batch_id.required' => 'Batch produksi wajib dipilih.',
@@ -207,9 +209,12 @@ class HasilController extends Controller
             'checked_at.required' => 'Jam pengecekan / uji fisik wajib diisi.',
             'consume_by.required' => 'Waktu kritis (batas maksimal dimakan) wajib diisi demi keamanan pangan.',
             'consume_by.after' => 'Batas maksimal dimakan harus lebih lambat dari jam pengecekan / uji fisik.',
-            'evidence_file.required' => 'Wajib mengunggah minimal satu foto bukti porsi siap kirim.',
+            'evidence_file.required_without' => 'Wajib mengunggah minimal satu foto bukti porsi siap kirim.',
             'evidence_file.image' => 'Bukti harus berupa file gambar (JPG, JPEG, PNG, atau WEBP).',
             'evidence_file.max' => 'Ukuran foto maksimal adalah 5MB.',
+            'evidence_files.required_without' => 'Wajib mengunggah minimal satu foto bukti porsi siap kirim.',
+            'evidence_files.*.image' => 'Bukti harus berupa file gambar (JPG, JPEG, PNG, atau WEBP).',
+            'evidence_files.*.max' => 'Ukuran foto maksimal adalah 5MB.',
         ]);
 
         $batch = ProductionBatch::where('id_sppg', $idSppg)->findOrFail($validated['production_batch_id']);
@@ -294,10 +299,21 @@ class HasilController extends Controller
                 'note' => $note,
             ]);
 
-            // 2. Simpan foto bukti porsi siap saji
+            // 2. Simpan foto bukti porsi siap saji (bisa 1 atau lebih foto)
+            $evidenceFiles = [];
+            if ($request->hasFile('evidence_files')) {
+                $uploaded = $request->file('evidence_files');
+                $evidenceFiles = is_array($uploaded) ? $uploaded : [$uploaded];
+            }
             if ($request->hasFile('evidence_file')) {
-                $file = $request->file('evidence_file');
-                $path = app(SupabaseStorageService::class)->uploadEvidence($file, 'hasil');
+                $evidenceFiles[] = $request->file('evidence_file');
+            }
+
+            $storageService = app(SupabaseStorageService::class);
+            $isPublic = $request->boolean('is_public', false);
+
+            foreach ($evidenceFiles as $file) {
+                $path = $storageService->uploadEvidence($file, 'hasil');
 
                 Evidence::create([
                     'uploaded_by' => $staff?->id,
@@ -306,7 +322,7 @@ class HasilController extends Controller
                     'file_path' => $path,
                     'file_type' => $file->getClientMimeType(),
                     'description' => "Foto porsi siap kirim untuk batch {$batch->batch_code}",
-                    'is_public' => $request->boolean('is_public', false),
+                    'is_public' => $isPublic,
                     'uploaded_at' => now(),
                 ]);
             }

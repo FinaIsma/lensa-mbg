@@ -13,7 +13,7 @@
             </button>
         </div>
 
-        <form action="{{ route('staff.pengiriman.store') }}" method="POST" enctype="multipart/form-data" id="formCatatPengiriman">
+        <form action="{{ route('staff.pengiriman.store') }}" method="POST" enctype="multipart/form-data" id="formCatatPengiriman" novalidate>
             @csrf
             <div class="pengiriman-modal-body">
                 {{-- Pilih Batch Produksi --}}
@@ -105,13 +105,38 @@
                     </div>
                 </div>
 
-                {{-- Upload Bukti Foto (Dokumentasi Penting) --}}
+                {{-- Upload Bukti Foto (Wajib) --}}
                 <div class="pengiriman-form-group">
-                    <label for="catat_evidence_file" class="pengiriman-form-label">
-                        Foto Bukti Dokumentasi Distribusi (Dokumentasi Penting)
+                    <label class="pengiriman-form-label">
+                        Foto Bukti Dokumentasi Distribusi <span class="required">*</span>
                     </label>
-                    <input type="file" name="evidence_file" id="catat_evidence_file" class="pengiriman-form-input" accept="image/*">
-                    <span class="pengiriman-form-help">Dokumentasi penting: muat makanan ke armada atau surat jalan. Format JPG, PNG, WEBP (maks. 5MB).</span>
+                    <input type="file" name="evidence_file" id="catat_evidence_file" accept="image/*" required style="display: none;" onchange="previewCatatImage(this)">
+                    <div id="catat_dropzone" class="pengiriman-upload-dropzone" onclick="document.getElementById('catat_evidence_file').click()">
+                        <div id="catat_upload_placeholder" class="pengiriman-upload-content">
+                            <div class="pengiriman-upload-icon">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                            </div>
+                            <div style="margin-top: 8px;">
+                                <span style="font-size: 13px; font-weight: 600; color: #042A70;">Pilih atau unggah foto bukti</span>
+                                <div style="font-size: 11px; color: #64748B; margin-top: 2px;">Format JPG, PNG, atau WEBP · Maks. 5MB</div>
+                            </div>
+                        </div>
+                        <div id="catat_image_preview_box" style="display: none; padding: 6px;">
+                            <img id="catat_preview_img" src="" alt="Preview Bukti Distribusi" style="max-height: 150px; width: auto; max-width: 100%; border-radius: 8px; border: 1px solid #CBD5E1; object-fit: contain; margin: 0 auto; display: block;">
+                            <div style="margin-top: 8px; font-size: 12px; color: #475569; display: flex; align-items: center; justify-content: center; gap: 10px;">
+                                <span id="catat_file_name_label" style="font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
+                                <button type="button" onclick="event.stopPropagation(); clearCatatPreview();" style="cursor: pointer; display: inline-flex; align-items: center; gap: 4px; color: #DC2626; background: none; border: none; font-size: 12px; font-weight: 600;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                    Hapus
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <span class="pengiriman-form-help">Muat makanan ke armada atau surat jalan. Format JPG, PNG, WEBP (maks. 5MB).</span>
                 </div>
 
                 {{-- Catatan Pengiriman --}}
@@ -437,11 +462,11 @@
 <div class="pengiriman-drawer-backdrop" id="drawerDetailPengiriman" onclick="if(event.target === this) closeDrawerDetailPengiriman()">
     <div class="pengiriman-drawer-dialog">
         <div class="pengiriman-drawer-header">
-            <div>
+            <div class="drawer-header-info">
                 <h3 class="pengiriman-drawer-title">Detail Pengiriman</h3>
-                <span class="text-xs text-slate-500" id="drawer_shipment_id">#KRM-0000</span>
+                <span class="drawer-shipment-id" id="drawer_shipment_id">#KRM-0000</span>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="drawer-header-actions">
                 <span id="drawer_status_badge" class="badge-status badge-planned">
                     <span class="status-dot"></span>
                     <span id="drawer_status_text">Direncanakan</span>
@@ -456,12 +481,12 @@
         </div>
 
         {{-- Loading Indicator --}}
-        <div id="drawer_loading" class="flex-1 flex flex-col items-center justify-center p-8 text-slate-400">
-            <svg class="animate-spin h-8 w-8 text-[#071E49] mb-3" viewBox="0 0 24 24" fill="none">
+        <div id="drawer_loading" class="drawer-loading-state">
+            <svg class="animate-spin h-8 w-8 text-[#071E49]" viewBox="0 0 24 24" fill="none">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
             </svg>
-            <span class="text-xs font-medium">Memuat data pengiriman...</span>
+            <span class="drawer-loading-text">Memuat data pengiriman...</span>
         </div>
 
         {{-- Drawer Content --}}
@@ -483,74 +508,86 @@
             </div>
 
             {{-- Card Info Tujuan --}}
-            <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Lokasi Tujuan</span>
-                    <span class="text-xs bg-blue-100 text-blue-700 font-semibold px-2 py-0.5 rounded-full" id="drawer_dest_type">-</span>
+            <div class="drawer-detail-card">
+                <div class="drawer-card-header-row">
+                    <span class="drawer-card-eyebrow">Lokasi Tujuan</span>
+                    <span class="drawer-type-badge" id="drawer_dest_type">-</span>
                 </div>
-                <div class="text-base font-bold text-[#071E49]" id="drawer_dest_name">-</div>
-                <div class="text-xs text-slate-600 flex items-start gap-1">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="flex-shrink-0 mt-0.5 text-slate-400">
+                <div class="drawer-card-title" id="drawer_dest_name">-</div>
+                <div class="drawer-address-row">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="drawer-address-icon">
                         <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
                         <circle cx="12" cy="10" r="3"></circle>
                     </svg>
                     <span id="drawer_dest_address">-</span>
                 </div>
-                <div class="text-xs font-medium text-slate-500 mt-1" id="drawer_dest_target">- Porsi Target</div>
+                <div class="drawer-target-row" id="drawer_dest_target">- Porsi Target</div>
             </div>
 
             {{-- Card Info Batch & Porsi --}}
-            <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-3">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Batch Produksi</span>
-                    <span class="text-xs font-bold text-slate-700" id="drawer_batch_code">-</span>
+            <div class="drawer-detail-card">
+                <div class="drawer-card-header-row">
+                    <span class="drawer-card-eyebrow">Batch Produksi</span>
+                    <span class="drawer-batch-code-pill" id="drawer_batch_code">-</span>
                 </div>
-                <div class="text-sm font-bold text-[#071E49]" id="drawer_menu_name">-</div>
+                <div class="drawer-card-subtitle" id="drawer_menu_name">-</div>
 
-                <div class="p-3 bg-white border border-slate-200 rounded-lg flex items-center justify-between">
-                    <span class="text-xs text-slate-600 font-medium">Porsi Dikirimkan:</span>
-                    <strong class="text-base text-emerald-600" id="drawer_portions_sent">- Porsi</strong>
+                <div class="drawer-porsi-highlight">
+                    <span class="drawer-porsi-label">Porsi Dikirimkan</span>
+                    <strong class="drawer-porsi-value" id="drawer_portions_sent">- Porsi</strong>
                 </div>
 
                 {{-- Progress Bar Kuota Batch --}}
-                <div class="flex flex-col gap-1.5 mt-1">
-                    <div class="flex justify-between text-xs text-slate-600">
+                <div class="drawer-progress-section">
+                    <div class="drawer-progress-header">
                         <span>Alokasi Batch</span>
-                        <span id="drawer_batch_pct" class="font-semibold text-slate-800">0%</span>
+                        <span id="drawer_batch_pct" class="drawer-progress-pct">0%</span>
                     </div>
-                    <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
-                        <div id="drawer_batch_progress_bar" class="bg-[#071E49] h-2 rounded-full transition-all duration-300" style="width: 0%;"></div>
+                    <div class="drawer-progress-track">
+                        <div id="drawer_batch_progress_bar" class="drawer-progress-fill" style="width: 0%;"></div>
                     </div>
-                    <div class="grid grid-cols-4 gap-1 text-[11px] text-slate-500 text-center mt-1">
-                        <div>Target: <b id="drawer_batch_target">-</b></div>
-                        <div>Hasil: <b id="drawer_batch_actual">-</b></div>
-                        <div>Teralokasi: <b id="drawer_batch_allocated">-</b></div>
-                        <div>Sisa: <b id="drawer_batch_sisa" class="text-emerald-600">-</b></div>
+                    <div class="drawer-batch-stats-grid">
+                        <div class="drawer-batch-stat-pill">
+                            <span>Target</span>
+                            <b id="drawer_batch_target">-</b>
+                        </div>
+                        <div class="drawer-batch-stat-pill">
+                            <span>Hasil</span>
+                            <b id="drawer_batch_actual">-</b>
+                        </div>
+                        <div class="drawer-batch-stat-pill">
+                            <span>Teralokasi</span>
+                            <b id="drawer_batch_allocated">-</b>
+                        </div>
+                        <div class="drawer-batch-stat-pill">
+                            <span>Sisa</span>
+                            <b id="drawer_batch_sisa" class="is-emerald">-</b>
+                        </div>
                     </div>
                 </div>
             </div>
 
             {{-- Info Petugas & Waktu --}}
-            <div class="grid grid-cols-3 gap-2.5 text-xs">
-                <div class="p-3 bg-white border border-slate-200 rounded-xl flex flex-col gap-1">
-                    <span class="text-slate-500 font-medium">Petugas Pencatat</span>
-                    <strong class="text-slate-800 truncate" id="drawer_recorder_name">-</strong>
+            <div class="drawer-meta-grid">
+                <div class="drawer-meta-card">
+                    <span class="drawer-meta-label">Petugas Pencatat</span>
+                    <strong class="drawer-meta-value" id="drawer_recorder_name">-</strong>
                 </div>
-                <div class="p-3 bg-white border border-slate-200 rounded-xl flex flex-col gap-1">
-                    <span class="text-slate-500 font-medium">Waktu Berangkat</span>
-                    <strong class="text-slate-800" id="drawer_distributed_at">-</strong>
+                <div class="drawer-meta-card">
+                    <span class="drawer-meta-label">Waktu Berangkat</span>
+                    <strong class="drawer-meta-value" id="drawer_distributed_at">-</strong>
                 </div>
-                <div class="p-3 bg-white border border-slate-200 rounded-xl flex flex-col gap-1">
-                    <span class="text-slate-500 font-medium">Waktu Dibuat</span>
-                    <strong class="text-slate-800" id="drawer_created_at">-</strong>
+                <div class="drawer-meta-card">
+                    <span class="drawer-meta-label">Waktu Dibuat</span>
+                    <strong class="drawer-meta-value" id="drawer_created_at">-</strong>
                 </div>
             </div>
 
             {{-- Galeri Foto Bukti --}}
-            <div class="flex flex-col gap-2">
-                <span class="text-xs font-semibold text-slate-700 uppercase tracking-wider">Foto Bukti Pengiriman</span>
+            <div class="drawer-evidence-section">
+                <span class="drawer-card-eyebrow">Foto Bukti Pengiriman</span>
                 <div id="drawer_evidences_list" class="evidence-gallery-grid"></div>
-                <div id="drawer_no_evidence" class="text-xs text-slate-400 italic p-3 bg-slate-50 border border-dashed border-slate-200 rounded-lg text-center" style="display: none;">
+                <div id="drawer_no_evidence" class="drawer-no-evidence" style="display: none;">
                     Belum ada bukti foto yang diunggah untuk pengiriman ini.
                 </div>
             </div>
@@ -559,7 +596,30 @@
         {{-- Drawer Footer Actions --}}
         <div class="pengiriman-drawer-footer">
             <button type="button" class="btn-act btn-act-detail" onclick="closeDrawerDetailPengiriman()">Tutup</button>
-            <div id="drawer_footer_actions" class="flex items-center gap-2"></div>
+            <div id="drawer_footer_actions" class="drawer-footer-actions-group"></div>
+        </div>
+    </div>
+</div>
+
+{{-- ==========================================================================
+     7. MODAL WARNING VALIDASI FORM PENGIRIMAN
+     ========================================================================== --}}
+<div class="pengiriman-modal-backdrop" id="modalPengirimanWarning" style="z-index: 10090;" onclick="if(event.target === this) closePengirimanWarning()">
+    <div class="pengiriman-modal-dialog" style="max-width: 440px; text-align: center;">
+        <div style="padding: 24px 22px 20px;">
+            <div style="width: 48px; height: 48px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; background: #FEF3C7; color: #D97706;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <h3 id="pengirimanWarningTitle" style="margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #071E49;">Data Belum Lengkap</h3>
+            <p id="pengirimanWarningMessage" style="margin: 0; font-size: 13px; color: #475569; line-height: 1.5;"></p>
+            <div id="pengirimanWarningDetails" style="display: none; margin-top: 12px; text-align: left; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #92400E; max-height: 160px; overflow-y: auto;"></div>
+        </div>
+        <div style="padding: 12px 20px; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: center;">
+            <button type="button" class="btn-primary" style="padding: 8px 24px; font-size: 13px;" onclick="closePengirimanWarning()">Mengerti</button>
         </div>
     </div>
 </div>
