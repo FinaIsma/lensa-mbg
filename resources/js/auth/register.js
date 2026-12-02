@@ -45,6 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initWilayahDropdowns();
     initFileUploads();
     initEmailLiveCheck();
+    initPasswordMatchCheck();
     initTermsAgreement();
     initAjaxFormSubmission();
     initInputClearErrorListeners();
@@ -436,6 +437,49 @@ function initEmailLiveCheck() {
     }
 }
 
+function initPasswordMatchCheck() {
+    setupMatchCheck('password', 'password_confirmation', 'error_password_confirmation');
+    setupMatchCheck('staff_password', 'staff_password_confirmation', 'error_staff_password_confirmation');
+
+    function setupMatchCheck(pwId, confirmId, errorId) {
+        const pwInput = document.getElementById(pwId);
+        const confirmInput = document.getElementById(confirmId);
+        const errorEl = document.getElementById(errorId);
+        if (!pwInput || !confirmInput) return;
+
+        const checkMatch = () => {
+            const pwVal = pwInput.value;
+            const confirmVal = confirmInput.value;
+
+            if (!confirmVal) {
+                if (errorEl) errorEl.textContent = '';
+                confirmInput.classList.remove('is-invalid');
+                return;
+            }
+
+            if (pwVal !== confirmVal) {
+                confirmInput.classList.add('is-invalid');
+                if (errorEl) {
+                    errorEl.textContent = 'Konfirmasi password tidak cocok.';
+                }
+            } else {
+                confirmInput.classList.remove('is-invalid');
+                if (errorEl) {
+                    errorEl.textContent = '';
+                }
+            }
+        };
+
+        confirmInput.addEventListener('input', checkMatch);
+        confirmInput.addEventListener('blur', checkMatch);
+        pwInput.addEventListener('input', () => {
+            if (confirmInput.value) {
+                checkMatch();
+            }
+        });
+    }
+}
+
 function initAjaxFormSubmission() {
     const form = document.getElementById('registerForm');
     const submitBtn = document.getElementById('submitBtn');
@@ -496,6 +540,20 @@ function initAjaxFormSubmission() {
                         if (inputEl) {
                             inputEl.classList.add('is-invalid');
                             if (!firstErrorElement) firstErrorElement = inputEl;
+                        }
+
+                        if (field === 'password' && messages[0].toLowerCase().includes('cocok')) {
+                            const confirmInput = document.getElementById('password_confirmation');
+                            const confirmError = document.getElementById('error_password_confirmation');
+                            if (confirmInput) confirmInput.classList.add('is-invalid');
+                            if (confirmError) confirmError.textContent = messages[0];
+                        }
+
+                        if (field === 'staff_password' && messages[0].toLowerCase().includes('cocok')) {
+                            const staffConfirmInput = document.getElementById('staff_password_confirmation');
+                            const staffConfirmError = document.getElementById('error_staff_password_confirmation');
+                            if (staffConfirmInput) staffConfirmInput.classList.add('is-invalid');
+                            if (staffConfirmError) staffConfirmError.textContent = messages[0];
                         }
 
                         if (field === 'email' && emailInput && messages[0].includes('terdaftar')) {
@@ -639,8 +697,8 @@ function initTermsAgreement() {
 
 function initInputClearErrorListeners() {
     const fields = [
-        'nama_lengkap', 'email', 'no_telepon', 'password', 'password_confirmation',
-        'staff_nama_lengkap', 'staff_email', 'staff_no_telepon', 'staff_password', 'staff_password_confirmation',
+        'nama_lengkap', 'email', 'no_telepon', 'password',
+        'staff_nama_lengkap', 'staff_email', 'staff_no_telepon', 'staff_password',
         'nama_sppg', 'alamat_sppg', 'provinsi', 'kabupaten_kota', 'kecamatan', 'syarat_ketentuan'
     ];
 
