@@ -307,10 +307,8 @@
                             if (icon) icon.className = 'w-3.5 h-3.5 text-slate-400';
                         }
                         try { sessionStorage.setItem('mbg_search_mode', 'quick'); } catch(e){}
-                        const input = document.getElementById('school-search-input');
-                        if (input && !input.value) {
-                            setTimeout(() => input.focus(), 60);
-                        }
+                        const dropdown = document.getElementById('school-suggestions-dropdown');
+                        if (dropdown) dropdown.classList.add('hidden');
                     } else {
                         if (quickContainer) quickContainer.classList.add('hidden');
                         if (filterContainer) filterContainer.classList.remove('hidden');

@@ -10,8 +10,12 @@
     <body data-init-role="{{ old('role', request('tab', 'admin')) }}" style="background-image: url('{{ asset('images/Background.png') }}');">
         <header class="header">
             <div class="logo-left">
-                <a href="{{ route('public.home') }}" title="Kembali ke Beranda">
-                    <img src="{{ asset('images/LogoLensa.png') }}" alt="Logo Lensa MBG">
+                <a href="{{ route('public.home') }}" title="Kembali ke Beranda" style="display: inline-flex; align-items: center; gap: 12px; text-decoration: none;">
+                    <img src="{{ asset('images/logo-trimmed.png') }}" alt="Logo Lensa MBG" style="height: 48px; width: auto; object-fit: contain;">
+                    <div style="display: flex; flex-direction: column; text-align: left;">
+                        <span style="font-size: 20px; font-weight: 700; color: #071E49; line-height: 1.15; letter-spacing: -0.02em;">Lensa MBG</span>
+                        <span style="font-size: 11.5px; font-weight: 500; color: #475569; line-height: 1.3; margin-top: 2px;">Sistem Transparansi &amp; Keterlacakan MBG</span>
+                    </div>
                 </a>
             </div>
             <div class="logo-right">

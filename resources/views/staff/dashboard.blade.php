@@ -304,10 +304,10 @@
             </div>
 
             {{-- Bahan Kritis --}}
-            <div class="mb-5">
-                <div class="flex items-center justify-between mb-2.5">
-                    <span class="text-xs font-bold text-[#071E49]">Bahan Baku Menipis / Kritis</span>
-                    <span class="text-[11px] font-semibold text-red-600 bg-red-50 px-2.5 py-0.5 rounded-full border border-red-100">
+            <div class="stock-section-block">
+                <div class="stock-section-header">
+                    <span class="stock-section-title">Bahan Baku Menipis / Kritis</span>
+                    <span class="stock-count-pill pill-danger">
                         {{ $criticalMaterials->count() }} Bahan
                     </span>
                 </div>
@@ -342,9 +342,9 @@
 
             {{-- PO Menunggu Barang Masuk / Riwayat PO --}}
             <div>
-                <div class="flex items-center justify-between mb-2.5">
-                    <span class="text-xs font-bold text-[#071E49]">PO Terkini &amp; Pengadaan Barang</span>
-                    <span class="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
+                <div class="stock-section-header">
+                    <span class="stock-section-title">PO Terkini &amp; Pengadaan Barang</span>
+                    <span class="stock-count-pill pill-neutral">
                         {{ $waitingPurchases->count() }} PO
                     </span>
                 </div>

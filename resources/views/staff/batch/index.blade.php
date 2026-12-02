@@ -89,20 +89,20 @@
 
     {{-- Filter Bar & Table --}}
     <div class="table-card">
-        {{-- Filter Bar Seline --}}
-        <form method="GET" action="{{ route('staff.batches.index') }}" id="filterForm" style="display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px;">
-            {{-- Search Box Compact --}}
-            <div style="position: relative; width: 170px; flex-shrink: 0;">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #94A3B8;">
+        {{-- Filter Bar Selaras Modul Staff Lainnya --}}
+        <form method="GET" action="{{ route('staff.batches.index') }}" id="filterForm" class="batch-filter-bar">
+            {{-- Search Box --}}
+            <div class="batch-search-box">
+                <svg class="batch-search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                <input type="text" name="q" value="{{ $q }}" placeholder="Cari batch..." class="form-input" style="padding-left: 32px; height: 38px; font-size: 12.5px; border-radius: 8px; border: 1px solid #CBD5E1; width: 100%;">
+                <input type="text" name="q" value="{{ $q }}" placeholder="Cari kode batch atau nama menu..." class="batch-search-input">
             </div>
 
             {{-- Status Filter --}}
-            <div style="width: 140px; flex-shrink: 0;">
-                <select name="status" onchange="this.form.submit()" class="form-select" style="height: 38px; font-size: 12.5px; border-radius: 8px; border: 1px solid #CBD5E1; padding: 0 10px; width: 100%;">
+            <div class="batch-select-box" style="min-width: 165px;">
+                <select name="status" onchange="this.form.submit()" class="batch-select-input">
                     <option value="">Semua Status</option>
                     <option value="draft" {{ $status === 'draft' ? 'selected' : '' }}>Draft</option>
                     <option value="confirmed" {{ $status === 'confirmed' ? 'selected' : '' }}>Terkonfirmasi</option>
@@ -112,28 +112,38 @@
                     <option value="completed" {{ $status === 'completed' ? 'selected' : '' }}>Selesai</option>
                     <option value="cancelled" {{ $status === 'cancelled' ? 'selected' : '' }}>Dibatalkan</option>
                 </select>
+                <svg class="batch-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
             </div>
 
             {{-- Menu Filter --}}
-            <div style="width: 160px; flex-shrink: 0;">
-                <select name="menu_id" onchange="this.form.submit()" class="form-select" style="height: 38px; font-size: 12.5px; border-radius: 8px; border: 1px solid #CBD5E1; padding: 0 10px; width: 100%;">
+            <div class="batch-select-box" style="min-width: 190px; max-width: 240px;">
+                <select name="menu_id" onchange="this.form.submit()" class="batch-select-input">
                     <option value="">Semua Menu</option>
                     @foreach ($menus as $m)
                         <option value="{{ $m->id }}" {{ $menuId == $m->id ? 'selected' : '' }}>{{ $m->nama }}</option>
                     @endforeach
                 </select>
+                <svg class="batch-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
             </div>
 
-            {{-- Date From & To Seline --}}
-            <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
-                <input type="date" name="date_from" value="{{ $dateFrom }}" onchange="this.form.submit()" title="Dari Tanggal" class="form-input" style="height: 38px; font-size: 12px; border-radius: 8px; border: 1px solid #CBD5E1; padding: 0 8px; width: 125px;">
-                <span style="color: #94A3B8; font-size: 11.5px;">s/d</span>
-                <input type="date" name="date_to" value="{{ $dateTo }}" onchange="this.form.submit()" title="Sampai Tanggal" class="form-input" style="height: 38px; font-size: 12px; border-radius: 8px; border: 1px solid #CBD5E1; padding: 0 8px; width: 125px;">
+            {{-- Date From & To --}}
+            <div class="batch-date-group">
+                <input type="date" name="date_from" value="{{ $dateFrom }}" onchange="this.form.submit()" title="Dari Tanggal" class="batch-date-input">
+                <span class="batch-date-sep">s/d</span>
+                <input type="date" name="date_to" value="{{ $dateTo }}" onchange="this.form.submit()" title="Sampai Tanggal" class="batch-date-input">
             </div>
 
             @if($q || $status || $menuId || $dateFrom || $dateTo)
-                <a href="{{ route('staff.batches.index') }}" class="btn-secondary" style="height: 38px; padding: 0 12px; font-size: 12px; display: inline-flex; align-items: center; flex-shrink: 0;">
-                    Reset
+                <a href="{{ route('staff.batches.index') }}" class="batch-reset-btn" title="Reset filter">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                    <span>Reset</span>
                 </a>
             @endif
         </form>
@@ -269,9 +279,15 @@
             </table>
         </div>
 
-        @if ($batches->hasPages())
-            <div style="margin-top: 20px;">
-                {{ $batches->links() }}
+        {{-- Pagination Footer --}}
+        @if ($batches->hasPages() || $batches->total() > 0)
+            <div class="batch-pagination-footer">
+                <div class="batch-pagination-info">
+                    Menampilkan {{ $batches->firstItem() ?? 0 }}-{{ $batches->lastItem() ?? 0 }} dari {{ $batches->total() }} data
+                </div>
+                <div class="batch-pagination-links">
+                    {{ $batches->appends(request()->query())->onEachSide(1)->links('pagination::bootstrap-4') }}
+                </div>
             </div>
         @endif
     </div>
@@ -638,6 +654,198 @@
 
 <style>
     @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    /* Filter Bar Selaras Modul Staff Lainnya */
+    .batch-filter-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+    }
+
+    .batch-search-box {
+        position: relative;
+        flex: 1 1 220px;
+        min-width: 200px;
+    }
+
+    .batch-search-icon {
+        position: absolute;
+        left: 13px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94A3B8;
+        pointer-events: none;
+    }
+
+    .batch-search-input {
+        width: 100%;
+        height: 42px;
+        box-sizing: border-box;
+        padding: 0 14px 0 38px;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        font-size: 13.5px;
+        color: #0F172A;
+        background-color: #FFFFFF;
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .batch-search-input::placeholder {
+        color: #94A3B8;
+    }
+
+    .batch-search-input:focus,
+    .batch-select-input:focus,
+    .batch-date-input:focus {
+        border-color: #071E49;
+        box-shadow: 0 0 0 3px rgba(7, 30, 73, 0.08);
+    }
+
+    .batch-select-box {
+        position: relative;
+        flex-shrink: 0;
+    }
+
+    .batch-select-input {
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        width: 100%;
+        height: 42px;
+        box-sizing: border-box;
+        padding: 0 38px 0 14px;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: #334155;
+        background-color: #FFFFFF;
+        cursor: pointer;
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .batch-select-chevron {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #64748B;
+        pointer-events: none;
+    }
+
+    .batch-date-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+
+    .batch-date-input {
+        height: 42px;
+        box-sizing: border-box;
+        padding: 0 11px;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        font-size: 13px;
+        color: #334155;
+        background-color: #FFFFFF;
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .batch-date-sep {
+        color: #94A3B8;
+        font-size: 12px;
+        font-weight: 500;
+    }
+
+    .batch-reset-btn {
+        height: 42px;
+        padding: 0 14px;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        background-color: #FFFFFF;
+        color: #64748B;
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+    }
+
+    .batch-reset-btn:hover {
+        background-color: #F8FAFC;
+        border-color: #CBD5E1;
+        color: #071E49;
+    }
+
+    /* Pagination Footer Selaras Modul Staff Lainnya */
+    .batch-pagination-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 18px;
+        padding-top: 16px;
+        border-top: 1px solid #F1F5F9;
+    }
+
+    .batch-pagination-info {
+        font-size: 13px;
+        color: #64748B;
+        font-weight: 500;
+    }
+
+    .batch-pagination-links .pagination {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .batch-pagination-links .page-item .page-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 34px;
+        height: 34px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid #E2E8F0;
+        background-color: #FFFFFF;
+        color: #334155;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.15s ease;
+    }
+
+    .batch-pagination-links .page-item .page-link:hover {
+        background-color: #F8FAFC;
+        border-color: #CBD5E1;
+        color: #071E49;
+    }
+
+    .batch-pagination-links .page-item.active .page-link {
+        background-color: #071E49;
+        border-color: #071E49;
+        color: #FFFFFF;
+    }
+
+    .batch-pagination-links .page-item.disabled .page-link {
+        opacity: 0.45;
+        pointer-events: none;
+    }
 </style>
 
 @push('scripts')

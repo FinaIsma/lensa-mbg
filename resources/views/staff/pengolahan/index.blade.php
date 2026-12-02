@@ -92,51 +92,61 @@
         <form method="GET" action="{{ route('staff.pengolahan.index') }}" style="display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
             <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
                 <div>
-                    <label style="display: block; font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 5px;">Tanggal Produksi</label>
-                    <input type="date" name="date" value="{{ $dateFilter }}" onchange="this.form.submit()" class="form-input" style="height: 38px; font-size: 13px; border-radius: 8px; border: 1px solid #CBD5E1; padding: 0 10px;">
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 6px;">Tanggal Produksi</label>
+                    <input type="date" name="date" value="{{ $dateFilter }}" onchange="this.form.submit()" class="pengolahan-filter-date">
                 </div>
 
                 <div>
-                    <label style="display: block; font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 5px;">Status Pengolahan</label>
-                    <select name="status" onchange="this.form.submit()" class="form-select pengolahan-filter-select is-status">
-                        <option value="aktif" {{ ($statusFilter ?? 'aktif') === 'aktif' ? 'selected' : '' }}>Sedang Berjalan / Siap Diolah</option>
-                        <option value="selesai" {{ ($statusFilter ?? '') === 'selesai' ? 'selected' : '' }}>Sudah Selesai Diolah</option>
-                        <option value="semua" {{ ($statusFilter ?? '') === 'semua' ? 'selected' : '' }}>Semua Batch</option>
-                    </select>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 6px;">Status Pengolahan</label>
+                    <div class="pengolahan-select-wrap">
+                        <select name="status" onchange="this.form.submit()" class="pengolahan-filter-select is-status">
+                            <option value="aktif" {{ ($statusFilter ?? 'aktif') === 'aktif' ? 'selected' : '' }}>Sedang Berjalan / Siap Diolah</option>
+                            <option value="selesai" {{ ($statusFilter ?? '') === 'selesai' ? 'selected' : '' }}>Sudah Selesai Diolah</option>
+                            <option value="semua" {{ ($statusFilter ?? '') === 'semua' ? 'selected' : '' }}>Semua Batch</option>
+                        </select>
+                        <svg class="pengolahan-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </div>
                 </div>
 
                 <div>
-                    <label style="display: block; font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 5px;">Pilih Batch</label>
-                    <select name="batch_id" onchange="this.form.submit()" class="form-select pengolahan-filter-select is-batch">
-                        <option value="">Semua Batch</option>
-                        @php
-                            $optAktif = $allBatchFilterOptions->whereIn('status', ['confirmed', 'processing']);
-                            $optSelesai = $allBatchFilterOptions->whereIn('status', ['ready', 'distributed', 'completed']);
-                        @endphp
-                        @if ($optAktif->isNotEmpty())
-                            <optgroup label="Sedang Berjalan / Siap Diolah">
-                                @foreach ($optAktif as $bOpt)
-                                    <option value="{{ $bOpt->id }}" {{ $batchIdFilter == $bOpt->id ? 'selected' : '' }}>
-                                        {{ $bOpt->batch_code }} - {{ $bOpt->menu?->nama }} ({{ $bOpt->status_label }})
-                                    </option>
-                                @endforeach
-                            </optgroup>
-                        @endif
-                        @if ($optSelesai->isNotEmpty())
-                            <optgroup label="Sudah Selesai Diolah">
-                                @foreach ($optSelesai as $bOpt)
-                                    <option value="{{ $bOpt->id }}" {{ $batchIdFilter == $bOpt->id ? 'selected' : '' }}>
-                                        {{ $bOpt->batch_code }} - {{ $bOpt->menu?->nama }} ({{ $bOpt->status_label }})
-                                    </option>
-                                @endforeach
-                            </optgroup>
-                        @endif
-                    </select>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 6px;">Pilih Batch</label>
+                    <div class="pengolahan-select-wrap">
+                        <select name="batch_id" onchange="this.form.submit()" class="pengolahan-filter-select is-batch">
+                            <option value="">Semua Batch</option>
+                            @php
+                                $optAktif = $allBatchFilterOptions->whereIn('status', ['confirmed', 'processing']);
+                                $optSelesai = $allBatchFilterOptions->whereIn('status', ['ready', 'distributed', 'completed']);
+                            @endphp
+                            @if ($optAktif->isNotEmpty())
+                                <optgroup label="Sedang Berjalan / Siap Diolah">
+                                    @foreach ($optAktif as $bOpt)
+                                        <option value="{{ $bOpt->id }}" {{ $batchIdFilter == $bOpt->id ? 'selected' : '' }}>
+                                            {{ $bOpt->batch_code }} - {{ $bOpt->menu?->nama }} ({{ $bOpt->status_label }})
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                            @if ($optSelesai->isNotEmpty())
+                                <optgroup label="Sudah Selesai Diolah">
+                                    @foreach ($optSelesai as $bOpt)
+                                        <option value="{{ $bOpt->id }}" {{ $batchIdFilter == $bOpt->id ? 'selected' : '' }}>
+                                            {{ $bOpt->batch_code }} - {{ $bOpt->menu?->nama }} ({{ $bOpt->status_label }})
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                        </select>
+                        <svg class="pengolahan-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </div>
                 </div>
 
                 @if ($dateFilter || $batchIdFilter || ($statusFilter ?? 'aktif') !== 'aktif')
                     <div style="display: flex; align-items: flex-end;">
-                        <a href="{{ route('staff.pengolahan.index') }}" class="btn-reset-filter" style="height: 38px; padding: 0 14px; font-size: 13px; border-radius: 8px;" title="Reset filter">
+                        <a href="{{ route('staff.pengolahan.index') }}" class="btn-reset-filter" style="height: 42px; padding: 0 14px; font-size: 13px; border-radius: 10px;" title="Reset filter">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
                                 <line x1="6" y1="6" x2="18" y2="18"></line>

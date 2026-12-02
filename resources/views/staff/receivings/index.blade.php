@@ -546,7 +546,7 @@
                             </svg>
                             <span>Pilih File / Unggah Foto Bukti</span>
                         </button>
-                        <span style="font-size: 13px; color: #475569;">Format : JPG, PNG (maks 5MB)</span>
+                        <span style="font-size: 13px; color: #475569;">Format : JPG, PNG (maks 5MB/foto, bisa unggah lebih dari 1 foto)</span>
                     </div>
 
                     <div id="evidencePreviewContainer" class="evidence-preview-list"></div>
@@ -1060,27 +1060,59 @@
         return `${year}-${month}-${day}`;
     }
 
-    // Handle Uploaded File Previews
-    function handleEvidenceFiles(files) {
+    // Handle Uploaded File Previews (mendukung tambah foto bertahap & hapus per foto)
+    let selectedEvidenceFiles = [];
+
+    function syncEvidenceFileInput() {
+        const fileInput = document.getElementById('evidenceFileInput');
+        if (!fileInput || typeof DataTransfer === 'undefined') return;
+        const dt = new DataTransfer();
+        selectedEvidenceFiles.forEach(file => dt.items.add(file));
+        fileInput.files = dt.files;
+    }
+
+    function renderEvidencePreviews() {
         const container = document.getElementById('evidencePreviewContainer');
+        if (!container) return;
         container.innerHTML = '';
 
-        if (!files || files.length === 0) return;
-
-        Array.from(files).forEach((file, index) => {
-            if (!file.type.startsWith('image/')) return;
-
+        selectedEvidenceFiles.forEach((file, index) => {
             const reader = new FileReader();
             reader.onload = function(e) {
                 const item = document.createElement('div');
                 item.className = 'evidence-preview-item';
+                item.style.position = 'relative';
                 item.innerHTML = `
                     <img src="${e.target.result}" alt="Preview">
+                    <button type="button" onclick="removeEvidenceFile(${index})" title="Hapus foto" style="position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 9999px; background: rgba(15, 23, 42, 0.75); color: #FFFFFF; border: none; font-size: 12px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer;">&times;</button>
                 `;
                 container.appendChild(item);
             };
             reader.readAsDataURL(file);
         });
+    }
+
+    function removeEvidenceFile(index) {
+        selectedEvidenceFiles.splice(index, 1);
+        syncEvidenceFileInput();
+        renderEvidencePreviews();
+    }
+
+    function handleEvidenceFiles(files) {
+        if (!files || files.length === 0) return;
+
+        Array.from(files).forEach((file) => {
+            if (!file.type.startsWith('image/')) return;
+            const isDuplicate = selectedEvidenceFiles.some(
+                (existing) => existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified
+            );
+            if (!isDuplicate) {
+                selectedEvidenceFiles.push(file);
+            }
+        });
+
+        syncEvidenceFileInput();
+        renderEvidencePreviews();
     }
 
     // Submit Form

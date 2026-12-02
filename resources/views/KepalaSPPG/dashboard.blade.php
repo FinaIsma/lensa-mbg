@@ -15,7 +15,7 @@
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
             <h1 class="page-title">
-                Selamat datang, {{ $user->nama ?? 'Kepala SPPG' }} di Dashboard Operasional SPPG
+                Selamat datang di Dashboard Operasional SPPG
             </h1>
             <p class="page-subtitle">
                 Ringkasan data dan aktivitas operasional SPPG secara real-time.

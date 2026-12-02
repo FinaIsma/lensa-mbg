@@ -919,28 +919,68 @@
     line-height: 1.5;
 }
 
-.pengolahan-filter-select {
-    height: 38px;
+.pengolahan-select-wrap {
+    position: relative;
+    display: inline-block;
+}
+
+.pengolahan-select-chevron {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748B;
+    pointer-events: none;
+}
+
+.pengolahan-filter-date {
+    height: 42px;
     font-size: 13px;
-    border-radius: 8px;
-    border: 1px solid #CBD5E1;
-    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid #E2E8F0;
+    padding: 0 12px;
     background-color: #FFFFFF;
-    color: #1E293B;
+    color: #334155;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pengolahan-filter-select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    height: 42px;
+    font-size: 13.5px;
+    font-weight: 500;
+    border-radius: 10px;
+    border: 1px solid #E2E8F0;
+    padding: 0 38px 0 14px;
+    background-color: #FFFFFF;
+    color: #334155;
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;
+    cursor: pointer;
+    outline: none;
     box-sizing: border-box;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pengolahan-filter-select:focus,
+.pengolahan-filter-date:focus {
+    border-color: #071E49;
+    box-shadow: 0 0 0 3px rgba(7, 30, 73, 0.08);
 }
 
 .pengolahan-filter-select.is-status {
-    width: 170px;
-    max-width: 170px;
+    width: 245px;
+    max-width: 100%;
 }
 
 .pengolahan-filter-select.is-batch {
-    width: 210px;
-    max-width: 210px;
+    width: 250px;
+    max-width: 100%;
 }
 
 /* Collapsible Long Summary Batch Card */

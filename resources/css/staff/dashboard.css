@@ -644,6 +644,49 @@
     box-shadow: 0 2px 4px rgba(37, 99, 235, 0.12);
 }
 
+/* Section Header & Count Pill (Bahan Kritis & PO Terkini) */
+.stock-section-block {
+    margin-bottom: 22px;
+}
+
+.stock-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.stock-section-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--primary-navy);
+}
+
+.stock-count-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 11px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.stock-count-pill.pill-danger {
+    color: #DC2626;
+    background-color: #FEF2F2;
+    border: 1px solid #FECACA;
+}
+
+.stock-count-pill.pill-neutral {
+    color: #475569;
+    background-color: #F1F5F9;
+    border: 1px solid #E2E8F0;
+}
+
 /* PO Dashboard Item */
 .po-dashboard-item {
     display: flex;
@@ -656,6 +699,10 @@
     margin-bottom: 8px;
     transition: all 0.15s ease;
     text-decoration: none;
+}
+
+.po-dashboard-item:last-child {
+    margin-bottom: 0;
 }
 
 .po-dashboard-item:hover {
@@ -676,6 +723,10 @@
     background-color: #FFFDFD;
     margin-bottom: 10px;
     transition: border-color 0.15s ease;
+}
+
+.material-critical-item:last-child {
+    margin-bottom: 0;
 }
 
 .material-critical-item:hover {

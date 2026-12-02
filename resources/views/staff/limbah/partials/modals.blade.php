@@ -134,9 +134,11 @@
                             </div>
                             <span style="font-size: 11px; color: #94A3B8;">Format JPG, PNG, WEBP maks. 5MB</span>
                         </label>
-                        <div id="limbah_image_preview_box" style="display: none; margin-top: 12px; position: relative;">
-                            <img id="limbah_preview_img" src="" alt="Preview Bukti" style="max-height: 140px; border-radius: 8px; border: 1px solid #CBD5E1; object-fit: cover;">
-                            <button type="button" onclick="clearLimbahEvidence()" style="position: absolute; top: -8px; right: calc(50% - 80px); background: #EF4444; color: #FFFFFF; border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center;">&times;</button>
+                        <div id="limbah_image_preview_box" style="display: none; margin-top: 14px; text-align: center;">
+                            <div style="position: relative; display: inline-block; max-width: 100%;">
+                                <img id="limbah_preview_img" src="" alt="Preview Bukti" style="display: block; max-height: 150px; max-width: 100%; border-radius: 10px; border: 1px solid #CBD5E1; object-fit: cover;">
+                                <button type="button" onclick="clearLimbahEvidence()" title="Hapus foto" style="position: absolute; top: -8px; right: -8px; background: #EF4444; color: #FFFFFF; border: 2px solid #FFFFFF; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; font-size: 13px; line-height: 1; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);">&times;</button>
+                            </div>
                         </div>
                     </div>
                 </div>

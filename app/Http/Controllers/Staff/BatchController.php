@@ -77,7 +77,7 @@ class BatchController extends Controller
 
         $batches = $query->orderBy('production_date', 'desc')
             ->orderBy('id', 'desc')
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
 
         // 4 Statistik untuk Stat Cards
