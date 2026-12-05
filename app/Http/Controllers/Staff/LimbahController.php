@@ -297,22 +297,12 @@ class LimbahController extends Controller
             }
 
             // 4. Audit Trail
-            AuditTrail::create([
-                'id_sppg' => $idSppg,
-                'actor_id' => $staff?->id,
-                'action' => 'CREATE_WASTE_SURPLUS',
-                'auditable_type' => 'waste_surplus_records',
-                'auditable_id' => $record->id,
-                'old_values' => null,
-                'new_values' => [
-                    'record_type' => $recordType,
-                    'qty' => $qty,
-                    'batch_id' => $record->production_batch_id,
-                    'lot_id' => $record->material_lot_id,
-                    'reason' => $record->reason,
-                ],
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
+            AuditTrail::catat('create', $record, null, [
+                'record_type' => $recordType,
+                'qty' => $qty,
+                'batch_id' => $record->production_batch_id,
+                'lot_id' => $record->material_lot_id,
+                'reason' => $record->reason,
             ]);
         });
 

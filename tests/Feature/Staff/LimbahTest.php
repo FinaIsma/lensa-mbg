@@ -6,6 +6,10 @@ use App\Models\Material;
 use App\Models\MaterialLot;
 use App\Models\Menu;
 use App\Models\ProductionBatch;
+use App\Models\Purchase;
+use App\Models\PurchaseItem;
+use App\Models\Receiving;
+use App\Models\ReceivingItem;
 use App\Models\Recipe;
 use App\Models\Sppg;
 use App\Models\Staff;
@@ -82,31 +86,31 @@ class LimbahTest extends TestCase
         $this->menu = Menu::create([
             'id_sppg' => $this->sppg->id_sppg,
             'nama' => 'Menu Limbah '.uniqid(),
-            'kategori' => 'sarapan',
+            'kategori' => 'makanan_siap_santap',
             'deskripsi' => 'Menu uji limbah',
             'is_active' => true,
         ]);
 
         $this->recipe = Recipe::create([
             'menu_id' => $this->menu->id,
-            'id_sppg' => $this->sppg->id_sppg,
-            'versi' => 1,
+            'version' => 1,
             'ukuran_porsi' => 'besar',
-            'standar_porsi' => '1 porsi lengkap',
-            'is_active' => true,
+            'status' => 'active',
         ]);
 
         $this->material = Material::create([
             'id_sppg' => $this->sppg->id_sppg,
+            'kode' => 'LMB_'.uniqid(),
             'nama' => 'Beras Organik '.uniqid(),
             'satuan' => 'kg',
             'kategori' => 'karbohidrat',
+            'is_active' => true,
         ]);
 
         $this->supplier = Supplier::create([
             'id_sppg' => $this->sppg->id_sppg,
             'nama' => 'Pemasok Limbah '.uniqid(),
-            'no_telepon' => '0811223344',
+            'kontak' => '0811223344',
             'alamat' => 'Malang',
             'status' => 'active',
         ]);
@@ -162,7 +166,44 @@ class LimbahTest extends TestCase
 
     public function test_staff_can_store_material_disposal_and_deduct_lot_qty(): void
     {
+        $po = Purchase::create([
+            'id_sppg' => $this->sppg->id_sppg,
+            'supplier_id' => $this->supplier->id,
+            'created_by' => $this->staff->id,
+            'purchase_no' => 'PO-LMB-'.uniqid(),
+            'purchase_date' => now()->toDateString(),
+            'status' => 'received',
+        ]);
+
+        $poItem = PurchaseItem::create([
+            'purchase_id' => $po->id,
+            'material_id' => $this->material->id,
+            'qty_ordered' => 50,
+            'unit_price' => 12000,
+        ]);
+
+        $receiving = Receiving::create([
+            'purchase_id' => $po->id,
+            'id_sppg' => $this->sppg->id_sppg,
+            'received_by' => $this->staff->id,
+            'receiving_no' => 'RCV-LMB-'.uniqid(),
+            'received_at' => now()->subDays(5),
+            'status' => 'confirmed',
+            'confirmed_at' => now()->subDays(5),
+        ]);
+
+        $rcvItem = ReceivingItem::create([
+            'receiving_id' => $receiving->id,
+            'purchase_item_id' => $poItem->id,
+            'material_id' => $this->material->id,
+            'qty_received' => 50,
+            'lot_number_input' => 'LOT-IN-'.uniqid(),
+            'expiry_date_input' => now()->addDays(20)->toDateString(),
+            'kondisi_dilaporkan' => 'baik',
+        ]);
+
         $lot = MaterialLot::create([
+            'receiving_item_id' => $rcvItem->id,
             'material_id' => $this->material->id,
             'supplier_id' => $this->supplier->id,
             'id_sppg' => $this->sppg->id_sppg,

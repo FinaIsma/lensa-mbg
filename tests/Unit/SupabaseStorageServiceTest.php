@@ -22,7 +22,7 @@ class SupabaseStorageServiceTest extends TestCase
         ]);
 
         $service = new SupabaseStorageService;
-        $file = UploadedFile::fake()->image('test.jpg');
+        $file = UploadedFile::fake()->createWithContent('test.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
 
         $url = $service->upload($file, 'ktp', 'register');
 
@@ -36,7 +36,7 @@ class SupabaseStorageServiceTest extends TestCase
         ]);
 
         $service = new SupabaseStorageService;
-        $file = UploadedFile::fake()->image('test.jpg');
+        $file = UploadedFile::fake()->createWithContent('test.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
 
         $this->expectException(\Exception::class);
         $this->expectExceptionMessage('Supabase API Key');

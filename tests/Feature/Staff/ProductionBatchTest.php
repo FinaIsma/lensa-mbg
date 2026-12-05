@@ -387,7 +387,7 @@ class ProductionBatchTest extends TestCase
                 'step_name' => 'Persiapan bahan & Pencucian',
                 'started_at' => Carbon::now()->format('Y-m-d\TH:i'),
                 'note' => 'Bahan ditimbang dan dibersihkan',
-                'evidence_files' => [UploadedFile::fake()->image('tahap1.jpg')],
+                'evidence_files' => [UploadedFile::fake()->createWithContent('tahap1.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='))],
             ]);
 
         $response->assertSessionHas('success');
@@ -430,6 +430,9 @@ class ProductionBatchTest extends TestCase
             ->post(route('staff.pengolahan.step.complete', $step->id), [
                 'ended_at' => $endedAt->format('Y-m-d\TH:i'),
                 'note' => 'Pemasakan matang merata',
+                'evidence_files' => [
+                    UploadedFile::fake()->createWithContent('step_done.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')),
+                ],
             ]);
 
         $response->assertSessionHas('success');
@@ -629,8 +632,8 @@ class ProductionBatchTest extends TestCase
             'is_locked' => true,
         ]);
 
-        $file1 = UploadedFile::fake()->image('step_doc_1.jpg');
-        $file2 = UploadedFile::fake()->image('step_doc_2.jpg');
+        $file1 = UploadedFile::fake()->createWithContent('step_doc_1.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+        $file2 = UploadedFile::fake()->createWithContent('step_doc_2.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
 
         $response = $this->actingAs($this->staff, 'staff')
             ->post(route('staff.pengolahan.step.store'), [
@@ -677,8 +680,8 @@ class ProductionBatchTest extends TestCase
             'status' => 'in_progress',
         ]);
 
-        $file1 = UploadedFile::fake()->image('finish_1.jpg');
-        $file2 = UploadedFile::fake()->image('finish_2.jpg');
+        $file1 = UploadedFile::fake()->createWithContent('finish_1.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+        $file2 = UploadedFile::fake()->createWithContent('finish_2.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
 
         $response = $this->actingAs($this->staff, 'staff')
             ->post(route('staff.pengolahan.step.complete', $step->id), [
@@ -720,8 +723,8 @@ class ProductionBatchTest extends TestCase
             'status' => 'in_progress',
         ]);
 
-        $file1 = UploadedFile::fake()->image('extra_1.jpg');
-        $file2 = UploadedFile::fake()->image('extra_2.jpg');
+        $file1 = UploadedFile::fake()->createWithContent('extra_1.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+        $file2 = UploadedFile::fake()->createWithContent('extra_2.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
 
         $response = $this->actingAs($this->staff, 'staff')
             ->post(route('staff.pengolahan.step.evidences', $step->id), [

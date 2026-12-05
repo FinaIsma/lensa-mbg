@@ -232,7 +232,7 @@ class PengirimanTest extends TestCase
             'portions_sent' => 100,
             'distributed_at' => Carbon::now()->format('Y-m-d\TH:i'),
             'status' => 'planned',
-            'evidence_file' => UploadedFile::fake()->image('bukti_muat.jpg'),
+            'evidence_file' => UploadedFile::fake()->createWithContent('bukti_muat.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')),
         ];
 
         $response = $this->actingAs($this->staff, 'staff')
@@ -272,7 +272,7 @@ class PengirimanTest extends TestCase
             'portions_sent' => 150, // Melebihi actual_porsi (100)
             'distributed_at' => Carbon::now()->format('Y-m-d\TH:i'),
             'status' => 'planned',
-            'evidence_file' => UploadedFile::fake()->image('bukti_limit.jpg'),
+            'evidence_file' => UploadedFile::fake()->createWithContent('bukti_limit.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')),
         ];
 
         $response = $this->actingAs($this->staff, 'staff')
@@ -374,7 +374,7 @@ class PengirimanTest extends TestCase
 
         $response = $this->actingAs($this->staff, 'staff')
             ->post(route('staff.pengiriman.mark-received', $dist->id), [
-                'evidence_file' => UploadedFile::fake()->image('bukti_serah_terima.jpg'),
+                'evidence_file' => UploadedFile::fake()->createWithContent('bukti_serah_terima.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')),
                 'nama_penerima' => 'Bapak Kepala Sekolah',
                 'notes' => 'Diterima dalam kondisi baik',
             ]);

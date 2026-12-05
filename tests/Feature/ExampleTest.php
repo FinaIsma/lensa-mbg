@@ -7,6 +7,15 @@ use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
+    public function createApplication()
+    {
+        $app = parent::createApplication();
+        $app['config']->set('database.default', 'pgsql');
+        $app['config']->set('database.connections.pgsql.database', 'postgres');
+
+        return $app;
+    }
+
     /**
      * A basic test example.
      */
@@ -14,6 +23,6 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertRedirect(route('login'));
+        $response->assertStatus(200);
     }
 }

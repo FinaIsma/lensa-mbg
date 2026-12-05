@@ -148,7 +148,7 @@ class HasilProduksiTest extends TestCase
         $estimatedDist = now()->addMinutes(30)->format('Y-m-d\TH:i');
         $consumeBy = now()->addHours(4)->format('Y-m-d\TH:i');
 
-        $file = UploadedFile::fake()->image('porsi_siap.jpg');
+        $file = UploadedFile::fake()->createWithContent('porsi_siap.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
 
         $payload = [
             'production_batch_id' => $batch->id,
@@ -214,7 +214,7 @@ class HasilProduksiTest extends TestCase
         // Waktu kritis dibuat sebelum jam uji fisik (tidak valid)
         $invalidConsumeBy = now()->subHour()->format('Y-m-d\TH:i');
 
-        $file = UploadedFile::fake()->image('porsi_siap.jpg');
+        $file = UploadedFile::fake()->createWithContent('porsi_siap.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
 
         $payload = [
             'production_batch_id' => $batch->id,
@@ -250,7 +250,7 @@ class HasilProduksiTest extends TestCase
 
         $checkedAt = now()->format('Y-m-d\TH:i');
         $consumeBy = now()->addHours(4)->format('Y-m-d\TH:i');
-        $file = UploadedFile::fake()->image('porsi_siap.jpg');
+        $file = UploadedFile::fake()->createWithContent('porsi_siap.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
 
         $payload = [
             'production_batch_id' => $batch->id,
@@ -303,8 +303,8 @@ class HasilProduksiTest extends TestCase
             'reported_condition' => 'Lolos Uji Fisik: Lengkap & Layak',
             'note' => "Baris 1 catatan\nBaris 2 dengan \"tanda kutip\"",
             'evidence_files' => [
-                UploadedFile::fake()->image('foto1.jpg'),
-                UploadedFile::fake()->image('foto2.jpg'),
+                UploadedFile::fake()->createWithContent('foto1.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')),
+                UploadedFile::fake()->createWithContent('foto2.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')),
             ],
             'is_public' => 1,
         ];

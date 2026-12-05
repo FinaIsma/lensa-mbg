@@ -91,7 +91,7 @@ class MenuResepTest extends TestCase
         $menu = Menu::create([
             'id_sppg' => $this->sppg->id_sppg,
             'nama' => 'Nasi Tempe Orek Sayur Bayam',
-            'kategori' => 'Makanan Berat',
+            'kategori' => 'makanan_siap_santap',
             'is_active' => true,
         ]);
 
