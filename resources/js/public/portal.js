@@ -342,48 +342,107 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Event Klik Tombol Jadwal (Hari Ini, Kemarin, 7 Hari Lalu)
+    // Event Klik Tombol Jadwal (Hari Ini, Kemarin, Pilih Tanggal)
     const jadwalBtns = document.querySelectorAll('.jadwal-btn');
+    const jadwalDateInputs = document.querySelectorAll('.jadwal-date-input');
     const inputJadwal = document.getElementById('inputJadwal');
+    const inputTanggal = document.getElementById('inputTanggal');
+    const quickJadwalInput = document.querySelector('#quickSearchForm input[name="jadwal"]');
+    const quickTanggalInput = document.getElementById('quickInputTanggal');
+
+    function setActiveJadwalUI(selectedJadwal, pickedIsoDate = '') {
+        if (inputJadwal) inputJadwal.value = selectedJadwal;
+        if (quickJadwalInput) quickJadwalInput.value = selectedJadwal;
+        if (inputTanggal) inputTanggal.value = pickedIsoDate;
+        if (quickTanggalInput) quickTanggalInput.value = pickedIsoDate;
+
+        // Sinkronkan semua date picker input
+        jadwalDateInputs.forEach(inp => {
+            if (inp.value !== pickedIsoDate) {
+                inp.value = pickedIsoDate;
+            }
+        });
+
+        // Format label singkat untuk tombol Pilih Tanggal (misal: "08 Des")
+        let shortLabel = '';
+        if (selectedJadwal === 'custom' && pickedIsoDate) {
+            const parts = pickedIsoDate.split('-');
+            if (parts.length === 3) {
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+                const mIdx = parseInt(parts[1], 10) - 1;
+                shortLabel = `${parts[2]} ${months[mIdx] || parts[1]}`;
+            }
+        }
+
+        document.querySelectorAll('.jadwal-custom-label-desktop').forEach(el => {
+            el.textContent = shortLabel ? `Tanggal (${shortLabel})` : 'Pilih Tanggal';
+        });
+        document.querySelectorAll('.jadwal-custom-label-mobile').forEach(el => {
+            el.textContent = shortLabel || 'Lainnya';
+        });
+
+        // Update class visual aktif pada seluruh tombol jadwal (bar atas & bar hasil)
+        jadwalBtns.forEach(b => {
+            const isActive = b.dataset.jadwal === selectedJadwal;
+            b.classList.remove('bg-[#071E49]', 'text-white', 'shadow-xs', 'shadow-2xs', 'font-bold', 'font-semibold', 'border-[#071E49]', 'font-medium', 'text-slate-600', 'hover:text-slate-900', 'hover:bg-slate-200/60', 'hover:bg-slate-100');
+            if (isActive) {
+                b.classList.add('font-bold', 'bg-[#071E49]', 'text-white', 'shadow-xs');
+                const svg = b.querySelector('svg');
+                if (svg) svg.classList.replace('text-slate-400', 'text-emerald-400');
+            } else {
+                b.classList.add('font-medium', 'text-slate-600', 'hover:text-slate-900', 'hover:bg-slate-200/60');
+                const svg = b.querySelector('svg');
+                if (svg) svg.classList.replace('text-emerald-400', 'text-slate-400');
+            }
+        });
+    }
+
+    function autoSubmitIfSchoolSelected() {
+        const quickContainer = document.getElementById('quickSearchContainer');
+        const quickDestInput = document.getElementById('quick-destination-id');
+        const quickForm = document.getElementById('quickSearchForm');
+
+        if (quickContainer && !quickContainer.classList.contains('hidden') && quickDestInput && quickDestInput.value && quickForm) {
+            showLoadingState();
+            quickForm.submit();
+        } else if (instansiSelect && instansiSelect.value && filterForm) {
+            showLoadingState();
+            filterForm.submit();
+        }
+    }
 
     jadwalBtns.forEach(btn => {
         btn.addEventListener('click', function () {
             const selectedJadwal = this.dataset.jadwal;
-            if (inputJadwal) {
-                inputJadwal.value = selectedJadwal;
+            if (selectedJadwal === 'custom') {
+                const siblingDate = this.parentElement?.querySelector('.jadwal-date-input');
+                if (siblingDate) {
+                    if (typeof siblingDate.showPicker === 'function') {
+                        try {
+                            siblingDate.showPicker();
+                        } catch {
+                            siblingDate.focus();
+                            siblingDate.click();
+                        }
+                    } else {
+                        siblingDate.focus();
+                        siblingDate.click();
+                    }
+                }
+                return;
             }
 
-            // Update class visual aktif pada tombol
-            jadwalBtns.forEach(b => {
-                b.classList.remove('bg-[#071E49]', 'text-white', 'shadow-xs', 'shadow-2xs', 'font-bold', 'font-semibold', 'border-[#071E49]');
-                b.classList.add('font-medium', 'text-slate-600', 'hover:text-slate-900', 'hover:bg-slate-200/60');
-                const svg = b.querySelector('svg');
-                if (svg) svg.classList.replace('text-emerald-400', 'text-slate-400');
-            });
+            setActiveJadwalUI(selectedJadwal, '');
+            autoSubmitIfSchoolSelected();
+        });
+    });
 
-            this.classList.remove('font-medium', 'text-slate-600', 'hover:text-slate-900', 'hover:bg-slate-200/60');
-            this.classList.add('font-semibold', 'bg-[#071E49]', 'text-white', 'shadow-2xs');
-            const activeSvg = this.querySelector('svg');
-            if (activeSvg) activeSvg.classList.replace('text-slate-400', 'text-emerald-400');
-
-            // Update input jadwal di quick search form juga jika ada
-            const quickJadwalInput = document.querySelector('#quickSearchForm input[name="jadwal"]');
-            if (quickJadwalInput) {
-                quickJadwalInput.value = selectedJadwal;
-            }
-
-            // Jika sekolah sudah dipilih, auto submit form untuk muat data jadwal
-            const quickContainer = document.getElementById('quickSearchContainer');
-            const quickDestInput = document.getElementById('quick-destination-id');
-            const quickForm = document.getElementById('quickSearchForm');
-
-            if (quickContainer && !quickContainer.classList.contains('hidden') && quickDestInput && quickDestInput.value && quickForm) {
-                showLoadingState();
-                quickForm.submit();
-            } else if (instansiSelect && instansiSelect.value && filterForm) {
-                showLoadingState();
-                filterForm.submit();
-            }
+    jadwalDateInputs.forEach(dateInput => {
+        dateInput.addEventListener('change', function () {
+            const picked = this.value;
+            if (!picked) return;
+            setActiveJadwalUI('custom', picked);
+            autoSubmitIfSchoolSelected();
         });
     });
 

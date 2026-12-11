@@ -5,6 +5,15 @@
 @section('content')
 @php
     $activeJadwal = $jadwal ?? request('jadwal', 'today');
+    $activeTanggal = $selectedTanggal ?? request('tanggal', '');
+    $activeDateObj = $selectedDate ?? match($activeJadwal) {
+        'yesterday' => \Carbon\Carbon::yesterday(),
+        default => \Carbon\Carbon::today(),
+    };
+    $todayIso = \Carbon\Carbon::today()->format('Y-m-d');
+    $customDateShort = ($activeJadwal === 'custom' && $activeTanggal)
+        ? $activeDateObj->translatedFormat('d M')
+        : null;
 @endphp
 <div class="space-y-8 sm:space-y-10 pb-20">
 
@@ -75,14 +84,20 @@
                                 </span>
                             </button>
 
-                            <!-- 3. 7 Hari Terakhir -->
-                            <button type="button" data-jadwal="7days" class="jadwal-btn flex sm:inline-flex items-center justify-center gap-1.5 py-2 sm:py-1.5 px-2 sm:px-3.5 rounded-lg text-xs transition select-none cursor-pointer text-center whitespace-nowrap shrink-0 {{ $activeJadwal === '7days' ? 'font-bold bg-[#071E49] text-white shadow-xs' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/60' }}">
-                                <span class="hidden sm:inline whitespace-nowrap">7 Hari Lalu</span>
-                                <span class="sm:hidden leading-tight text-center">
-                                    <span class="block font-bold text-[11px] whitespace-nowrap">7 Hari</span>
-                                    <span class="block text-[9px] opacity-80 font-mono whitespace-nowrap">Terakhir</span>
-                                </span>
-                            </button>
+                            <!-- 3. Pilih Tanggal (Bebas Pilih Hari Sebelumnya) -->
+                            <div class="relative flex sm:inline-flex items-center justify-center shrink-0">
+                                <input type="date" aria-label="Pilih tanggal penyaluran sebelumnya" max="{{ $todayIso }}" value="{{ $activeTanggal }}" tabindex="-1" class="jadwal-date-input absolute inset-0 w-full h-full opacity-0 pointer-events-none">
+                                <button type="button" data-jadwal="custom" class="jadwal-btn jadwal-date-trigger relative z-10 w-full flex sm:inline-flex items-center justify-center gap-1.5 py-2 sm:py-1.5 px-2 sm:px-3.5 rounded-lg text-xs transition select-none cursor-pointer text-center whitespace-nowrap shrink-0 {{ $activeJadwal === 'custom' ? 'font-bold bg-[#071E49] text-white shadow-xs' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/60' }}">
+                                    <svg class="w-3.5 h-3.5 {{ $activeJadwal === 'custom' ? 'text-emerald-400' : 'text-slate-400' }} shrink-0 hidden sm:inline-block" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                    <span class="jadwal-custom-label-desktop hidden sm:inline whitespace-nowrap">{{ $customDateShort ? 'Tanggal (' . $customDateShort . ')' : 'Pilih Tanggal' }}</span>
+                                    <span class="sm:hidden leading-tight text-center">
+                                        <span class="block font-bold text-[11px] whitespace-nowrap">Tanggal</span>
+                                        <span class="jadwal-custom-label-mobile block text-[9px] opacity-80 font-mono whitespace-nowrap">{{ $customDateShort ?: 'Lainnya' }}</span>
+                                    </span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -108,6 +123,7 @@
             <div id="filterSearchContainer" class="pt-5 space-y-4">
                 <form id="filterForm" method="GET" action="{{ route('public.home') }}" data-provinsi="{{ request('provinsi', '') }}" data-kabupaten="{{ request('kabupaten_kota', '') }}" data-kecamatan="{{ request('kecamatan', '') }}" data-destination="{{ request('destination_id', '') }}" class="space-y-4">
                     <input type="hidden" name="jadwal" id="inputJadwal" value="{{ $activeJadwal }}">
+                    <input type="hidden" name="tanggal" id="inputTanggal" value="{{ $activeTanggal }}">
                     <input type="hidden" name="mode" value="filter">
                     
                     <!-- Baris 1: 3 Wilayah (Provinsi, Kota/Kabupaten, Kecamatan) -->
@@ -200,6 +216,7 @@
             <div id="quickSearchContainer" class="hidden pt-5 space-y-3">
                 <form id="quickSearchForm" method="GET" action="{{ route('public.home') }}" class="space-y-3" autocomplete="off">
                     <input type="hidden" name="jadwal" value="{{ $activeJadwal }}">
+                    <input type="hidden" name="tanggal" id="quickInputTanggal" value="{{ $activeTanggal }}">
                     <input type="hidden" name="mode" value="quick">
                     <input type="hidden" name="destination_id" id="quick-destination-id" value="{{ $selectedDestination?->id ?? request('destination_id', '') }}">
 
@@ -954,23 +971,19 @@
                         <button type="button" data-jadwal="yesterday" class="jadwal-btn text-center px-2 sm:px-3 py-1.5 rounded-lg cursor-pointer transition text-xs {{ $activeJadwal === 'yesterday' ? 'font-bold bg-[#071E49] text-white shadow-xs' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}">
                             Kemarin <span class="hidden md:inline">({{ \Carbon\Carbon::now()->subDay()->translatedFormat('d M') }})</span>
                         </button>
-                        <button type="button" data-jadwal="7days" class="jadwal-btn text-center px-2 sm:px-3 py-1.5 rounded-lg cursor-pointer transition text-xs {{ $activeJadwal === '7days' ? 'font-bold bg-[#071E49] text-white shadow-xs' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}">
-                            7 Hari Lalu
-                        </button>
+                        <div class="relative flex sm:inline-flex items-center justify-center">
+                            <input type="date" aria-label="Pilih tanggal menu sebelumnya" max="{{ $todayIso }}" value="{{ $activeTanggal }}" tabindex="-1" class="jadwal-date-input absolute inset-0 w-full h-full opacity-0 pointer-events-none">
+                            <button type="button" data-jadwal="custom" class="jadwal-btn jadwal-date-trigger relative z-10 w-full text-center px-2 sm:px-3 py-1.5 rounded-lg cursor-pointer transition text-xs {{ $activeJadwal === 'custom' ? 'font-bold bg-[#071E49] text-white shadow-xs' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}">
+                                <span class="jadwal-custom-label-desktop">{{ $customDateShort ? 'Tanggal (' . $customDateShort . ')' : 'Pilih Tanggal' }}</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <div class="text-slate-500 font-medium flex items-center gap-1.5 shrink-0">
                     <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                     </svg>
-                    @php
-                        $targetDate = match($activeJadwal) {
-                            'yesterday' => \Carbon\Carbon::yesterday(),
-                            '7days' => \Carbon\Carbon::now()->subDays(7),
-                            default => \Carbon\Carbon::today(),
-                        };
-                    @endphp
-                    <span>Siklus Menu: <strong class="text-slate-800 font-semibold">{{ $targetDate->translatedFormat('l, d F Y') }}</strong></span>
+                    <span>Siklus Menu: <strong class="text-slate-800 font-semibold">{{ $activeDateObj->translatedFormat('l, d F Y') }}</strong></span>
                 </div>
             </div>
 

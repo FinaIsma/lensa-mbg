@@ -103,8 +103,44 @@ class PublicPortalController extends Controller
             $allDestinations = $destinationsQuery->orderBy('nama')->get();
         }
 
-        // Filter jadwal: 'today', 'yesterday', '7days'
+        // Filter jadwal: 'today', 'yesterday', 'custom' (dengan parameter tanggal YYYY-MM-DD), kompatibel dengan '7days'
         $jadwal = (string) $request->query('jadwal', 'today');
+        $rawTanggal = trim((string) $request->query('tanggal', ''));
+        $selectedDate = Carbon::today();
+        $selectedTanggal = '';
+
+        if ($jadwal === 'yesterday') {
+            $selectedDate = Carbon::yesterday();
+        } elseif ($jadwal === '7days') {
+            $selectedDate = Carbon::now()->subDays(7)->startOfDay();
+            $jadwal = 'custom';
+            $selectedTanggal = $selectedDate->format('Y-m-d');
+        } elseif ($jadwal === 'custom' || $rawTanggal !== '') {
+            try {
+                $parsedDate = Carbon::createFromFormat('Y-m-d', $rawTanggal)->startOfDay();
+                if ($parsedDate->gt(Carbon::today())) {
+                    $parsedDate = Carbon::today();
+                }
+                $selectedDate = $parsedDate;
+                if ($selectedDate->isToday()) {
+                    $jadwal = 'today';
+                    $selectedTanggal = '';
+                } elseif ($selectedDate->isYesterday()) {
+                    $jadwal = 'yesterday';
+                    $selectedTanggal = '';
+                } else {
+                    $jadwal = 'custom';
+                    $selectedTanggal = $selectedDate->format('Y-m-d');
+                }
+            } catch (\Throwable) {
+                $jadwal = 'today';
+                $selectedDate = Carbon::today();
+                $selectedTanggal = '';
+            }
+        } else {
+            $jadwal = 'today';
+            $selectedDate = Carbon::today();
+        }
 
         // Jika selectedDestination ditemukan, muat activeDistribution-nya
         $activeBatch = null;
@@ -125,15 +161,8 @@ class PublicPortalController extends Controller
                 'evidences',
             ])
                 ->where('destination_id', $selectedDestination->id)
-                ->whereIn('status', ['planned', 'sent', 'received']);
-
-            if ($jadwal === 'yesterday') {
-                $distQuery->whereDate('distributed_at', Carbon::yesterday());
-            } elseif ($jadwal === '7days') {
-                $distQuery->whereDate('distributed_at', Carbon::now()->subDays(7));
-            } else {
-                $distQuery->whereDate('distributed_at', Carbon::today());
-            }
+                ->whereIn('status', ['planned', 'sent', 'received'])
+                ->whereDate('distributed_at', $selectedDate);
 
             $activeDistribution = $distQuery->latest('distributed_at')->first();
             // Fallback: Jika tidak ada pengiriman pas hari ini, gunakan pengiriman terakhir dari sekolah ini agar data riil tetap tampil
@@ -362,7 +391,9 @@ class PublicPortalController extends Controller
             'tahap4PhotoGallery',
             'publicEvidences',
             'sppgList',
-            'jadwal'
+            'jadwal',
+            'selectedDate',
+            'selectedTanggal'
         ));
     }
 

@@ -39,12 +39,20 @@ test.describe('[Penerima MBG] Beranda & Radar Pencarian Sekolah - E2E', () => {
     await expect(searchInput).toHaveValue('');
   });
 
-  test('4. Pilihan jadwal (Hari Ini / Kemarin / 7 Hari Lalu) tersedia dan dapat diklik', async ({ page }) => {
+  test('4. Pilihan jadwal (Hari Ini / Kemarin / Pilih Tanggal) tersedia dan dapat digunakan', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    const jadwal7Days = page.locator('button[data-jadwal="7days"]').first();
-    await expect(jadwal7Days).toBeVisible();
-    await jadwal7Days.click();
-    await expect(page.locator('#inputJadwal')).toHaveValue('7days');
+
+    const btnKemarin = page.locator('button[data-jadwal="yesterday"]').first();
+    await expect(btnKemarin).toBeVisible();
+    await btnKemarin.click();
+    await expect(page.locator('#inputJadwal')).toHaveValue('yesterday');
+
+    const dateInput = page.locator('input.jadwal-date-input').first();
+    await expect(dateInput).toBeAttached();
+    await dateInput.fill('2026-11-20');
+    await dateInput.dispatchEvent('change');
+    await expect(page.locator('#inputJadwal')).toHaveValue('custom');
+    await expect(page.locator('#inputTanggal')).toHaveValue('2026-11-20');
   });
 
   test('5. Tampilan responsif mobile (375px) pada Beranda Portal Publik tanpa horizontal overflow', async ({ page }) => {
