@@ -3,8 +3,15 @@
 namespace Tests\Feature\KepalaSPPG;
 
 use App\Models\CorrectionRequest;
+use App\Models\Material;
+use App\Models\MaterialLot;
+use App\Models\Purchase;
+use App\Models\PurchaseItem;
+use App\Models\Receiving;
+use App\Models\ReceivingItem;
 use App\Models\Sppg;
 use App\Models\Staff;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
@@ -216,5 +223,206 @@ class CorrectionRequestTest extends TestCase
             ]);
 
         $response->assertStatus(403);
+    }
+
+    public function test_kepala_sppg_approving_receiving_qty_correction_applies_to_item_lot_movement_and_po(): void
+    {
+        [$purchase, $receiving, $rItem, $lot] = $this->createConfirmedReceivingFixture(6.0, 6.0, 10.0);
+
+        $cr = CorrectionRequest::create([
+            'id_sppg' => $this->sppgA->id_sppg,
+            'request_no' => 'CR-RCV-QTY-'.uniqid(),
+            'target_table' => 'receiving_items',
+            'target_id' => $rItem->id,
+            'field_name' => 'qty_received',
+            'old_value' => '6',
+            'new_value' => '10',
+            'reason' => 'Timbangan ulang gudang menunjukkan penerimaan lengkap 10 kg',
+            'status' => 'pending',
+            'requested_by' => $this->staffA->id,
+            'requested_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->kepalaA, 'web')
+            ->from(route('sppg.correction'))
+            ->post(route('sppg.correction.approve', $cr->id));
+
+        $response->assertRedirect(route('sppg.correction'));
+        $response->assertSessionHas('success');
+
+        $cr->refresh();
+        $this->assertSame('applied', $cr->status);
+        $this->assertNotNull($cr->applied_at);
+
+        $rItem->refresh();
+        $this->assertSame(10.0, (float) $rItem->qty_received);
+
+        $lot->refresh();
+        $this->assertSame(10.0, (float) $lot->initial_qty);
+        $this->assertSame(10.0, (float) $lot->current_qty);
+
+        $this->assertDatabaseHas('stock_movements', [
+            'material_lot_id' => $lot->id,
+            'movement_type' => 'CORRECTION_IN',
+            'direction' => 'IN',
+            'qty' => 4,
+            'reference_type' => 'correction_requests',
+            'reference_id' => $cr->id,
+        ]);
+
+        $this->assertSame('received', $purchase->fresh()->status);
+
+        $this->assertDatabaseHas('audit_trails', [
+            'correction_request_id' => $cr->id,
+            'action' => 'correction_approve',
+            'auditable_type' => 'receiving_items',
+            'auditable_id' => $rItem->id,
+        ]);
+        $this->assertDatabaseHas('audit_trails', [
+            'correction_request_id' => $cr->id,
+            'action' => 'correction_apply',
+            'auditable_type' => 'receiving_items',
+            'auditable_id' => $rItem->id,
+        ]);
+    }
+
+    public function test_kepala_sppg_approving_receiving_expiry_correction_updates_item_and_lot(): void
+    {
+        [$purchase, $receiving, $rItem, $lot] = $this->createConfirmedReceivingFixture(5.0, 5.0, 10.0);
+        $newExpiry = now()->addDays(21)->toDateString();
+
+        $cr = CorrectionRequest::create([
+            'id_sppg' => $this->sppgA->id_sppg,
+            'request_no' => 'CR-RCV-EXP-'.uniqid(),
+            'target_table' => 'receiving_items',
+            'target_id' => $rItem->id,
+            'field_name' => 'expiry_date_input',
+            'old_value' => $rItem->expiry_date_input->format('Y-m-d'),
+            'new_value' => $newExpiry,
+            'reason' => 'Tanggal kedaluwarsa pada label kemasan adalah 21 hari ke depan',
+            'status' => 'pending',
+            'requested_by' => $this->staffA->id,
+            'requested_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->kepalaA, 'web')
+            ->from(route('sppg.correction'))
+            ->post(route('sppg.correction.approve', $cr->id));
+
+        $response->assertRedirect(route('sppg.correction'));
+        $response->assertSessionHas('success');
+
+        $this->assertSame('applied', $cr->fresh()->status);
+        $this->assertSame($newExpiry, $rItem->fresh()->expiry_date_input->format('Y-m-d'));
+        $this->assertSame($newExpiry, $lot->fresh()->expiry_date->format('Y-m-d'));
+    }
+
+    public function test_kepala_sppg_cannot_approve_qty_reduction_when_lot_stock_already_consumed(): void
+    {
+        [$purchase, $receiving, $rItem, $lot] = $this->createConfirmedReceivingFixture(10.0, 3.0, 10.0);
+
+        $cr = CorrectionRequest::create([
+            'id_sppg' => $this->sppgA->id_sppg,
+            'request_no' => 'CR-RCV-ERR-'.uniqid(),
+            'target_table' => 'receiving_items',
+            'target_id' => $rItem->id,
+            'field_name' => 'qty_received',
+            'old_value' => '10',
+            'new_value' => '5',
+            'reason' => 'Pengurangan melebihi sisa stok lot',
+            'status' => 'pending',
+            'requested_by' => $this->staffA->id,
+            'requested_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->kepalaA, 'web')
+            ->from(route('sppg.correction'))
+            ->post(route('sppg.correction.approve', $cr->id));
+
+        $response->assertRedirect(route('sppg.correction'));
+        $response->assertSessionHas('error');
+
+        $this->assertSame('pending', $cr->fresh()->status);
+        $this->assertSame(10.0, (float) $rItem->fresh()->qty_received);
+    }
+
+    /**
+     * @return array{0: Purchase, 1: Receiving, 2: ReceivingItem, 3: MaterialLot}
+     */
+    private function createConfirmedReceivingFixture(float $initialQty, float $currentQty, float $qtyOrdered): array
+    {
+        $supplier = Supplier::create([
+            'id_sppg' => $this->sppgA->id_sppg,
+            'nama' => 'Supplier CR '.uniqid(),
+            'kontak' => '081234000088',
+            'alamat' => 'Malang',
+            'status' => 'active',
+        ]);
+
+        $material = Material::create([
+            'id_sppg' => $this->sppgA->id_sppg,
+            'kode' => 'CRMAT_'.uniqid(),
+            'nama' => 'Beras CR '.uniqid(),
+            'kategori' => 'Karbohidrat',
+            'satuan' => 'kg',
+            'min_stock' => 5,
+            'is_active' => true,
+        ]);
+
+        $purchase = Purchase::create([
+            'id_sppg' => $this->sppgA->id_sppg,
+            'supplier_id' => $supplier->id,
+            'created_by' => $this->staffA->id,
+            'purchase_no' => 'PO-CR-'.uniqid(),
+            'purchase_date' => now()->toDateString(),
+            'status' => 'received_partial',
+        ]);
+
+        $purchaseItem = PurchaseItem::create([
+            'purchase_id' => $purchase->id,
+            'material_id' => $material->id,
+            'qty_ordered' => $qtyOrdered,
+            'unit_price' => 14000,
+        ]);
+
+        $receiving = Receiving::create([
+            'purchase_id' => $purchase->id,
+            'id_sppg' => $this->sppgA->id_sppg,
+            'received_by' => $this->staffA->id,
+            'receiving_no' => 'RCV-CR-'.uniqid(),
+            'received_at' => now()->subHour(),
+            'status' => 'confirmed',
+            'is_locked' => true,
+            'confirmed_at' => now()->subHour(),
+        ]);
+
+        $expiry = now()->addDays(14)->toDateString();
+        $rItem = ReceivingItem::create([
+            'receiving_id' => $receiving->id,
+            'purchase_item_id' => $purchaseItem->id,
+            'material_id' => $material->id,
+            'qty_received' => $initialQty,
+            'lot_number_input' => 'LOT-CR-'.uniqid(),
+            'expiry_date_input' => $expiry,
+            'kondisi_dilaporkan' => 'Segar',
+        ]);
+
+        $lot = MaterialLot::create([
+            'receiving_item_id' => $rItem->id,
+            'material_id' => $material->id,
+            'supplier_id' => $supplier->id,
+            'id_sppg' => $this->sppgA->id_sppg,
+            'lot_number' => $rItem->lot_number_input,
+            'barcode' => 'BAR-CR-'.uniqid(),
+            'received_date' => now()->toDateString(),
+            'expiry_date' => $expiry,
+            'initial_qty' => $initialQty,
+            'current_qty' => $currentQty,
+            'unit_cost' => 14000,
+            'status' => $currentQty > 0 ? 'available' : 'depleted',
+            'is_locked' => true,
+        ]);
+
+        return [$purchase, $receiving, $rItem, $lot];
     }
 }

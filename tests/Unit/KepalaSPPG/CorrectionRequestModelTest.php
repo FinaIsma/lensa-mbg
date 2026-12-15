@@ -79,4 +79,23 @@ class CorrectionRequestModelTest extends TestCase
         $this->assertContains('Distribusi', $list);
         $this->assertContains('Waste & Surplus', $list);
     }
+
+    public function test_field_label_and_date_value_formatting(): void
+    {
+        $expiry = new CorrectionRequest([
+            'field_name' => 'expiry_date_input',
+            'old_value' => '2026-12-20',
+            'new_value' => '2026-12-25',
+        ]);
+
+        $this->assertSame('Tanggal Kedaluwarsa', $expiry->field_label);
+        $this->assertSame('20-12-2026', $expiry->tampil_old_value);
+        $this->assertSame('25-12-2026', $expiry->tampil_new_value);
+
+        $qty = new CorrectionRequest(['field_name' => 'qty_received']);
+        $this->assertSame('Jumlah Diterima', $qty->field_label);
+
+        $custom = new CorrectionRequest(['field_name' => 'custom_kolom']);
+        $this->assertSame('Custom Kolom', $custom->field_label);
+    }
 }

@@ -3,11 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nota Pembelian - {{ $purchase->purchase_no }}</title>
+    <title>{{ $purchase->purchase_no }} - Nota Pembelian PDF</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        @page {
+            size: A4 portrait;
+            margin: 12mm;
+        }
         * {
             box-sizing: border-box;
             margin: 0;
@@ -141,6 +145,9 @@
         .action-no-print {
             text-align: center;
             margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 12px;
         }
         .btn-print {
             background-color: #042A70;
@@ -154,6 +161,21 @@
             display: inline-flex;
             align-items: center;
             gap: 8px;
+            text-decoration: none;
+        }
+        .btn-pdf-download {
+            background-color: #16A34A;
+            color: #FFFFFF;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
         }
         @media print {
             body {
@@ -173,13 +195,21 @@
 </head>
 <body>
     <div class="action-no-print">
+        <a href="{{ route('staff.purchases.pdf', ['id' => $purchase->id, 'download' => 1]) }}" class="btn-pdf-download">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Unduh PDF</span>
+        </a>
         <button class="btn-print" onclick="window.print()">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="6 9 6 2 18 2 18 9"></polyline>
                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
                 <rect x="6" y="14" width="12" height="8"></rect>
             </svg>
-            <span>Cetak Dokumen</span>
+            <span>Cetak / Simpan PDF</span>
         </button>
     </div>
 

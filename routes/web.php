@@ -143,6 +143,7 @@ Route::middleware(['role:staff,kepala_sppg'])->prefix('staff')->name('staff.')->
     Route::post('/pembelian/{id}/order', [PurchaseController::class, 'order'])->name('purchases.order');
     Route::post('/pembelian/{id}/cancel', [PurchaseController::class, 'cancel'])->name('purchases.cancel');
     Route::get('/pembelian/{id}/print', [PurchaseController::class, 'print'])->name('purchases.print');
+    Route::get('/pembelian/{id}/pdf', [PurchaseController::class, 'exportPdf'])->name('purchases.pdf');
 
     // Pengadaan - Penerimaan
     Route::get('/penerimaan', [ReceivingController::class, 'index'])->name('receivings.index');
@@ -152,6 +153,7 @@ Route::middleware(['role:staff,kepala_sppg'])->prefix('staff')->name('staff.')->
     Route::get('/penerimaan/{id}', [ReceivingController::class, 'show'])->name('receivings.show');
     Route::post('/penerimaan/{id}/confirm', [ReceivingController::class, 'confirm'])->name('receivings.confirm');
     Route::post('/penerimaan/{id}/void', [ReceivingController::class, 'void'])->name('receivings.void');
+    Route::post('/penerimaan/{id}/koreksi', [ReceivingController::class, 'requestCorrection'])->name('receivings.koreksi');
     Route::get('/penerimaan/{id}/barcode', [ReceivingController::class, 'printAllBarcodes'])->name('receivings.barcode-all');
     Route::get('/penerimaan/{id}/barcode/{lotId}', [ReceivingController::class, 'printBarcode'])->name('receivings.barcode');
 

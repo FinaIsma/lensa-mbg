@@ -99,6 +99,11 @@ class Receiving extends Model
         return $this->status === 'draft';
     }
 
+    public function canRequestCorrection(): bool
+    {
+        return $this->status === 'confirmed';
+    }
+
     public function getStatusLabelAttribute(): string
     {
         return match ($this->status) {

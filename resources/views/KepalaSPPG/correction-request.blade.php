@@ -41,6 +41,17 @@
                     </div>
                 @endif
 
+                @if (session('error'))
+                    <div class="alert alert-error">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        <span>{{ session('error') }}</span>
+                    </div>
+                @endif
+
                 <div class="page-title-section">
                     <h1 class="page-title">Correction Request</h1>
                     <p class="page-subtitle">Kelola dan pantau pengajuan koreksi dari data SPPG</p>
@@ -483,6 +494,16 @@
                             ID Data
                         </span>
                         <span class="cr-kv-value">{{ $row->target_data_display }}</span>
+                    </div>
+                    <div class="cr-kv-row">
+                        <span class="cr-kv-label">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                            </svg>
+                            Kolom Dikoreksi
+                        </span>
+                        <span class="cr-kv-value">{{ $row->field_label }}</span>
                     </div>
                     <div class="cr-kv-row">
                         <span class="cr-kv-label">

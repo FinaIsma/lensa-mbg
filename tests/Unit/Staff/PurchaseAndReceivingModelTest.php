@@ -66,6 +66,7 @@ class PurchaseAndReceivingModelTest extends TestCase
         $this->assertTrue($draft->canBeEdited());
         $this->assertTrue($draft->canBeConfirmed());
         $this->assertTrue($draft->canBeVoided());
+        $this->assertFalse($draft->canRequestCorrection());
         $this->assertSame('Draft', $draft->status_label);
 
         $lockedDraft = new Receiving(['status' => 'draft', 'is_locked' => true]);
@@ -75,10 +76,12 @@ class PurchaseAndReceivingModelTest extends TestCase
         $this->assertTrue($confirmed->isConfirmed());
         $this->assertFalse($confirmed->canBeConfirmed());
         $this->assertFalse($confirmed->canBeVoided());
+        $this->assertTrue($confirmed->canRequestCorrection());
         $this->assertSame('Terkonfirmasi', $confirmed->status_label);
 
         $voided = new Receiving(['status' => 'voided']);
         $this->assertTrue($voided->isVoided());
+        $this->assertFalse($voided->canRequestCorrection());
         $this->assertSame('Dibatalkan', $voided->status_label);
     }
 

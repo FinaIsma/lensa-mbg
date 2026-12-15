@@ -158,6 +158,29 @@ class PurchaseTest extends TestCase
         $printRes = $this->actingAs($this->staffA, 'staff')->get(route('staff.purchases.print', $purchase->id));
         $printRes->assertStatus(200);
         $printRes->assertSee($purchase->purchase_no);
+        $printRes->assertSee('Unduh PDF');
+
+        // Export PO PDF (inline & attachment download)
+        $pdfRes = $this->actingAs($this->staffA, 'staff')->get(route('staff.purchases.pdf', $purchase->id));
+        $pdfRes->assertStatus(200);
+        $pdfRes->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('inline; filename=', (string) $pdfRes->headers->get('Content-Disposition'));
+        $pdfBody = $pdfRes->getContent();
+        $this->assertStringStartsWith('%PDF-1.4', $pdfBody);
+        $this->assertStringEndsWith('%%EOF', trim($pdfBody));
+        $this->assertStringContainsString($purchase->purchase_no, $pdfBody);
+        $this->assertStringContainsString($this->materialA->nama, $pdfBody);
+
+        $pdfDownloadRes = $this->actingAs($this->staffA, 'staff')
+            ->get(route('staff.purchases.pdf', ['id' => $purchase->id, 'download' => 1]));
+        $pdfDownloadRes->assertStatus(200);
+        $pdfDownloadRes->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('attachment; filename=', (string) $pdfDownloadRes->headers->get('Content-Disposition'));
+
+        // Detail JSON includes pdf_url
+        $detailJson = $this->actingAs($this->staffA, 'staff')->getJson(route('staff.purchases.show', $purchase->id));
+        $detailJson->assertStatus(200)
+            ->assertJsonPath('pdf_url', route('staff.purchases.pdf', $purchase->id));
 
         // Cancel PO with reason
         $cancelRes = $this->actingAs($this->staffA, 'staff')->post(route('staff.purchases.cancel', $purchase->id), [
@@ -205,5 +228,8 @@ class PurchaseTest extends TestCase
 
         $resPrint = $this->actingAs($this->staffA, 'staff')->get(route('staff.purchases.print', $poB->id));
         $resPrint->assertStatus(404);
+
+        $resPdf = $this->actingAs($this->staffA, 'staff')->get(route('staff.purchases.pdf', $poB->id));
+        $resPdf->assertStatus(404);
     }
 }
