@@ -38,4 +38,24 @@ test.describe('[Staff SPPG] Sidebar: Pengadaan → Penerimaan - E2E', () => {
       await expect(page.locator('body')).toContainText(/LOT-/i);
     }
   });
+
+  test('4. Penerimaan terkonfirmasi menyediakan tombol Ajukan Koreksi (Edit) & modal koreksi', async ({ page }) => {
+    await loginAsStaff(page);
+    await page.goto('/staff/penerimaan?status=confirmed', { waitUntil: 'domcontentloaded' });
+
+    const detailLink = page.locator('a[data-receiving-detail-id]').first();
+    if ((await detailLink.count()) > 0) {
+      await detailLink.click();
+      await expect(page.locator('#receivingDetailDrawer')).toHaveClass(/open/);
+
+      const koreksiBtn = page.locator('#btnDrawerCorrection');
+      await expect(koreksiBtn).toBeVisible();
+      await koreksiBtn.click();
+
+      await expect(page.locator('#koreksiReceivingModal')).toHaveClass(/open/);
+      await expect(page.locator('#koreksiTargetSelect')).toBeVisible();
+      await expect(page.locator('#koreksiFieldSelect')).toBeVisible();
+      await expect(page.locator('#koreksiNewValueInput')).toBeVisible();
+    }
+  });
 });

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditTrail;
+use App\Models\CorrectionRequest;
 use App\Models\Evidence;
 use App\Models\Material;
 use App\Models\MaterialLot;
@@ -19,6 +20,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -111,6 +113,7 @@ class ReceivingController extends Controller
         $currentStaff = $this->getAuthenticatedStaff();
         $autoReceivingNo = Receiving::generateReceivingNo($idSppg, date('Y-m-d'));
         $defaultReceivedAt = Carbon::now()->format('Y-m-d\TH:i');
+        $pendingCorrectionReceivingIds = $this->getPendingCorrectionReceivingIds($idSppg, $receivings->getCollection());
 
         return view('staff.receivings.index', compact(
             'receivings',
@@ -123,7 +126,8 @@ class ReceivingController extends Controller
             'status',
             'dateFrom',
             'dateTo',
-            'selectedPurchaseId'
+            'selectedPurchaseId',
+            'pendingCorrectionReceivingIds'
         ));
     }
 
@@ -200,19 +204,28 @@ class ReceivingController extends Controller
             ->where('id_sppg', $idSppg)
             ->findOrFail($id);
 
-        if ($request->ajax() || $request->wantsJson() || $request->header('Accept') === 'application/json' || $request->query('format') === 'json') {
+        $correctionRequests = $this->getCorrectionRequestsForReceiving($receiving);
+
+        if ($this->wantsJsonResponse($request)) {
             $items = $receiving->items->map(function (ReceivingItem $item, int $index) {
                 $lot = $item->lot;
+                $qtyRemainingOnPo = max(0, (float) ($item->purchaseItem?->qty_remaining ?? 0));
+                $lotUsedQty = $lot ? max(0, (float) $lot->initial_qty - (float) $lot->current_qty) : 0.0;
 
                 return [
+                    'id' => $item->id,
                     'no' => $index + 1,
                     'material_name' => $item->material?->nama ?? 'Bahan',
                     'satuan' => $item->material?->satuan ?? 'kg',
                     'qty_ordered' => (float) ($item->purchaseItem?->qty_ordered ?? 0),
                     'qty_received' => (float) $item->qty_received,
+                    'qty_max_allowed' => (float) $item->qty_received + $qtyRemainingOnPo,
+                    'lot_used_qty' => $lotUsedQty,
                     'expiry_date' => $item->expiry_date_input ? Carbon::parse($item->expiry_date_input)->format('d - m - Y') : '-',
+                    'expiry_date_raw' => $item->expiry_date_input ? Carbon::parse($item->expiry_date_input)->format('Y-m-d') : '',
                     'kondisi_fisik' => $item->kondisi_dilaporkan ?: 'Segar, Dingin',
                     'lot_number' => $lot?->lot_number ?? $item->lot_number_input,
+                    'lot_number_input' => $item->lot_number_input ?: ($lot?->lot_number ?? ''),
                     'barcode' => $lot?->barcode ?? null,
                     'lot_id' => $lot?->id ?? null,
                 ];
@@ -227,6 +240,34 @@ class ReceivingController extends Controller
                 ];
             });
 
+            $itemNamesById = $receiving->items->mapWithKeys(fn (ReceivingItem $it) => [
+                $it->id => $it->material?->nama ?? 'Item #'.$it->id,
+            ]);
+
+            $correctionPayload = $correctionRequests->map(function (CorrectionRequest $cr) use ($itemNamesById) {
+                $targetLabel = $cr->target_table === 'receiving_items'
+                    ? ($itemNamesById[$cr->target_id] ?? 'Item Penerimaan')
+                    : 'Dokumen Penerimaan';
+
+                return [
+                    'id' => $cr->id,
+                    'request_no' => $cr->kode_pengajuan,
+                    'target_label' => $targetLabel,
+                    'field_label' => $cr->field_label,
+                    'old_value' => $cr->tampil_old_value,
+                    'new_value' => $cr->tampil_new_value,
+                    'reason' => $cr->reason,
+                    'status' => $cr->status,
+                    'status_label' => $cr->status_label,
+                    'status_badge_class' => $cr->status_badge_class,
+                    'requester_name' => $cr->requester_name,
+                    'reviewer_name' => $cr->reviewer?->nama ?? '-',
+                    'review_note' => $cr->review_note,
+                    'requested_at' => $cr->requested_at ? $cr->requested_at->format('d-m-Y H:i') : '-',
+                    'reviewed_at' => $cr->reviewed_at ? $cr->reviewed_at->format('d-m-Y H:i') : null,
+                ];
+            })->values();
+
             return response()->json([
                 'success' => true,
                 'receiving' => [
@@ -235,6 +276,7 @@ class ReceivingController extends Controller
                     'purchase_no' => $receiving->purchase?->purchase_no ?? '-',
                     'supplier_name' => $receiving->purchase?->supplier?->nama ?? '-',
                     'received_at' => $receiving->received_at ? $receiving->received_at->format('d-m-Y H:i') : '-',
+                    'received_at_raw' => $receiving->received_at ? $receiving->received_at->format('Y-m-d\TH:i') : '',
                     'confirmed_at' => $receiving->confirmed_at ? $receiving->confirmed_at->format('d-m-Y H:i') : '-',
                     'receiver_name' => ($receiving->receiver?->nama ?? 'Staff').' (Staff SPPG)',
                     'status' => $receiving->status,
@@ -244,13 +286,15 @@ class ReceivingController extends Controller
                     'can_edit' => $receiving->canBeEdited(),
                     'can_confirm' => $receiving->canBeConfirmed(),
                     'can_void' => $receiving->canBeVoided(),
+                    'can_request_correction' => $receiving->canRequestCorrection(),
                 ],
                 'items' => $items,
                 'evidences' => $evidences,
+                'correction_requests' => $correctionPayload,
             ]);
         }
 
-        return view('staff.receivings.show', compact('receiving'));
+        return view('staff.receivings.show', compact('receiving', 'correctionRequests'));
     }
 
     /**
@@ -588,6 +632,313 @@ class ReceivingController extends Controller
         }
 
         return redirect()->route('staff.receivings.index')->with('success', $msg);
+    }
+
+    /**
+     * Ajukan permohonan koreksi (edit) untuk dokumen penerimaan yang sudah dikonfirmasi.
+     */
+    public function requestCorrection(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $idSppg = $this->resolveSppgId();
+        $staff = $this->getAuthenticatedStaff();
+
+        $receiving = Receiving::query()
+            ->with(['purchase', 'items.material', 'items.purchaseItem', 'items.lot'])
+            ->where('id_sppg', $idSppg)
+            ->findOrFail($id);
+
+        if (! $receiving->canRequestCorrection()) {
+            return $this->correctionErrorResponse(
+                $request,
+                'Pengajuan koreksi edit hanya dapat dilakukan untuk penerimaan yang sudah dikonfirmasi.'
+            );
+        }
+
+        $validated = $request->validate([
+            'target_table' => ['required', 'in:receiving_items,receivings'],
+            'target_id' => ['required', 'integer'],
+            'field_name' => ['required', 'string'],
+            'new_value' => ['required', 'string', 'max:500'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+            'evidence_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+        ], [
+            'reason.required' => 'Alasan pengajuan koreksi wajib diisi.',
+            'reason.min' => 'Alasan pengajuan koreksi minimal 5 karakter.',
+            'new_value.required' => 'Nilai baru yang diajukan wajib diisi.',
+        ]);
+
+        $targetTable = $validated['target_table'];
+        $targetId = (int) $validated['target_id'];
+        $fieldName = $validated['field_name'];
+
+        [$oldValue, $newValue, $validationError] = $this->resolveAndValidateCorrectionTarget(
+            $receiving,
+            $targetTable,
+            $targetId,
+            $fieldName,
+            $validated['new_value']
+        );
+
+        if ($validationError !== null) {
+            return $this->correctionErrorResponse($request, $validationError);
+        }
+
+        if ((string) $oldValue === (string) $newValue) {
+            return $this->correctionErrorResponse(
+                $request,
+                'Nilai baru harus berbeda dengan nilai saat ini.'
+            );
+        }
+
+        $hasPending = CorrectionRequest::where('id_sppg', $idSppg)
+            ->where('target_table', $targetTable)
+            ->where('target_id', $targetId)
+            ->where('field_name', $fieldName)
+            ->where('status', 'pending')
+            ->exists();
+
+        if ($hasPending) {
+            return $this->correctionErrorResponse(
+                $request,
+                'Permohonan koreksi untuk kolom ini sudah ada dan sedang menunggu peninjauan Kepala SPPG.'
+            );
+        }
+
+        $koreksi = DB::transaction(function () use ($request, $idSppg, $staff, $targetTable, $targetId, $fieldName, $oldValue, $newValue, $validated) {
+            do {
+                $requestNo = 'CR-RCV-'.date('Ymd').'-'.strtoupper(substr(uniqid('', true), -4));
+            } while (CorrectionRequest::where('request_no', $requestNo)->exists());
+
+            $cr = CorrectionRequest::create([
+                'id_sppg' => $idSppg,
+                'requested_by' => $staff?->id,
+                'request_no' => $requestNo,
+                'target_table' => $targetTable,
+                'target_id' => $targetId,
+                'field_name' => $fieldName,
+                'old_value' => $oldValue,
+                'new_value' => $newValue,
+                'reason' => trim($validated['reason']),
+                'status' => 'pending',
+                'requested_at' => now(),
+            ]);
+
+            if ($request->hasFile('evidence_file')) {
+                $file = $request->file('evidence_file');
+                $path = app(SupabaseStorageService::class)->uploadEvidence($file, 'corrections');
+                Evidence::create([
+                    'uploaded_by' => $staff?->id,
+                    'evidenceable_type' => 'correction_requests',
+                    'evidenceable_id' => $cr->id,
+                    'file_path' => $path,
+                    'file_type' => $file->getClientMimeType(),
+                    'description' => 'Lampiran bukti pendukung pengajuan koreksi penerimaan',
+                    'is_public' => false,
+                    'uploaded_at' => now(),
+                ]);
+            }
+
+            AuditTrail::catatKoreksi('correction_request', $cr);
+
+            return $cr;
+        });
+
+        $msg = "Permohonan koreksi {$koreksi->kode_pengajuan} untuk penerimaan {$receiving->receiving_no} berhasil diajukan ke Kepala SPPG.";
+
+        if ($this->wantsJsonResponse($request)) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'correction_request_id' => $koreksi->id,
+                'request_no' => $koreksi->kode_pengajuan,
+            ]);
+        }
+
+        return back()->with('success', $msg);
+    }
+
+    /**
+     * Validasi target, kolom, dan nilai baru pengajuan koreksi penerimaan.
+     *
+     * @return array{0: ?string, 1: ?string, 2: ?string}
+     */
+    private function resolveAndValidateCorrectionTarget(
+        Receiving $receiving,
+        string $targetTable,
+        int $targetId,
+        string $fieldName,
+        string $rawNewValue
+    ): array {
+        $trimmedNew = trim($rawNewValue);
+
+        if ($targetTable === 'receivings') {
+            if ($targetId !== (int) $receiving->id) {
+                return [null, null, 'Target dokumen penerimaan tidak valid.'];
+            }
+            if ($fieldName !== 'received_at') {
+                return [null, null, 'Kolom koreksi dokumen penerimaan tidak didukung.'];
+            }
+
+            try {
+                $parsedNew = Carbon::parse($trimmedNew);
+            } catch (\Throwable) {
+                return [null, null, 'Format waktu terima tidak valid.'];
+            }
+
+            $oldVal = $receiving->received_at ? $receiving->received_at->format('Y-m-d H:i') : '';
+
+            return [$oldVal, $parsedNew->format('Y-m-d H:i'), null];
+        }
+
+        /** @var ?ReceivingItem $rItem */
+        $rItem = $receiving->items->firstWhere('id', $targetId);
+        if (! $rItem) {
+            return [null, null, 'Item penerimaan tidak ditemukan pada dokumen ini.'];
+        }
+
+        $allowedFields = ['qty_received', 'expiry_date_input', 'lot_number_input', 'kondisi_dilaporkan'];
+        if (! in_array($fieldName, $allowedFields, true)) {
+            return [null, null, 'Kolom koreksi item penerimaan tidak didukung.'];
+        }
+
+        if ($fieldName === 'qty_received') {
+            if (! is_numeric($trimmedNew) || (float) $trimmedNew <= 0) {
+                return [null, null, 'Jumlah diterima harus berupa angka lebih dari 0.'];
+            }
+
+            $newQty = (float) $trimmedNew;
+            $maxAllowed = (float) $rItem->qty_received + max(0, (float) ($rItem->purchaseItem?->qty_remaining ?? 0));
+            if ($newQty > $maxAllowed) {
+                $satuan = $rItem->material?->satuan ?? 'unit';
+
+                return [null, null, "Jumlah diterima melebihi batas sisa pesanan (maks. {$maxAllowed} {$satuan})."];
+            }
+
+            $lot = $rItem->lot;
+            if ($lot) {
+                $usedQty = max(0, (float) $lot->initial_qty - (float) $lot->current_qty);
+                if ($newQty < $usedQty) {
+                    $satuan = $rItem->material?->satuan ?? 'unit';
+
+                    return [null, null, "Jumlah diterima tidak boleh kurang dari stok yang sudah terpakai ({$usedQty} {$satuan})."];
+                }
+            }
+
+            return [(string) (float) $rItem->qty_received, (string) $newQty, null];
+        }
+
+        if ($fieldName === 'expiry_date_input') {
+            try {
+                $newExpiry = Carbon::parse($trimmedNew)->startOfDay();
+            } catch (\Throwable) {
+                return [null, null, 'Format tanggal kedaluwarsa tidak valid.'];
+            }
+
+            if ($receiving->received_at && $newExpiry->lt($receiving->received_at->copy()->startOfDay())) {
+                return [null, null, 'Tanggal kedaluwarsa tidak boleh sebelum tanggal terima.'];
+            }
+
+            $oldExpiry = $rItem->expiry_date_input ? Carbon::parse($rItem->expiry_date_input)->format('Y-m-d') : '';
+
+            return [$oldExpiry, $newExpiry->format('Y-m-d'), null];
+        }
+
+        if ($fieldName === 'lot_number_input') {
+            if ($trimmedNew === '' || mb_strlen($trimmedNew) > 100) {
+                return [null, null, 'Nomor lot kemasan harus diisi (maksimal 100 karakter).'];
+            }
+
+            $oldLotNo = (string) ($rItem->lot_number_input ?: ($rItem->lot?->lot_number ?? ''));
+
+            return [$oldLotNo, $trimmedNew, null];
+        }
+
+        if ($trimmedNew === '' || mb_strlen($trimmedNew) > 500) {
+            return [null, null, 'Kondisi fisik harus diisi (maksimal 500 karakter).'];
+        }
+
+        return [(string) ($rItem->kondisi_dilaporkan ?? ''), $trimmedNew, null];
+    }
+
+    private function wantsJsonResponse(Request $request): bool
+    {
+        return $request->ajax()
+            || $request->wantsJson()
+            || $request->header('Accept') === 'application/json'
+            || $request->query('format') === 'json';
+    }
+
+    private function correctionErrorResponse(Request $request, string $message): JsonResponse|RedirectResponse
+    {
+        if ($this->wantsJsonResponse($request)) {
+            return response()->json(['success' => false, 'message' => $message], 422);
+        }
+
+        return back()->withInput()->with('error', $message);
+    }
+
+    /**
+     * Ambil seluruh pengajuan koreksi yang terkait dengan penerimaan beserta item-itemnya.
+     */
+    private function getCorrectionRequestsForReceiving(Receiving $receiving): Collection
+    {
+        $itemIds = $receiving->items->pluck('id')->all();
+
+        return CorrectionRequest::query()
+            ->with(['requester', 'reviewer', 'evidences'])
+            ->where('id_sppg', $receiving->id_sppg)
+            ->where(function ($q) use ($receiving, $itemIds) {
+                $q->where(fn ($sub) => $sub->where('target_table', 'receivings')->where('target_id', $receiving->id));
+                if (! empty($itemIds)) {
+                    $q->orWhere(fn ($sub) => $sub->where('target_table', 'receiving_items')->whereIn('target_id', $itemIds));
+                }
+            })
+            ->orderByDesc('requested_at')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
+     * Ambil daftar ID penerimaan pada halaman aktif yang masih memiliki pengajuan koreksi pending.
+     *
+     * @return array<int, bool>
+     */
+    private function getPendingCorrectionReceivingIds(int $idSppg, Collection $receivings): array
+    {
+        if ($receivings->isEmpty()) {
+            return [];
+        }
+
+        $receivingIds = $receivings->pluck('id')->all();
+        $itemToReceiving = [];
+        foreach ($receivings as $rcv) {
+            foreach ($rcv->items as $item) {
+                $itemToReceiving[$item->id] = $rcv->id;
+            }
+        }
+        $itemIds = array_keys($itemToReceiving);
+
+        $pending = CorrectionRequest::query()
+            ->where('id_sppg', $idSppg)
+            ->where('status', 'pending')
+            ->where(function ($q) use ($receivingIds, $itemIds) {
+                $q->where(fn ($sub) => $sub->where('target_table', 'receivings')->whereIn('target_id', $receivingIds));
+                if (! empty($itemIds)) {
+                    $q->orWhere(fn ($sub) => $sub->where('target_table', 'receiving_items')->whereIn('target_id', $itemIds));
+                }
+            })
+            ->get(['target_table', 'target_id']);
+
+        $result = [];
+        foreach ($pending as $cr) {
+            if ($cr->target_table === 'receivings') {
+                $result[(int) $cr->target_id] = true;
+            } elseif (isset($itemToReceiving[$cr->target_id])) {
+                $result[(int) $itemToReceiving[$cr->target_id]] = true;
+            }
+        }
+
+        return $result;
     }
 
     /**

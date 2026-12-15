@@ -9,10 +9,12 @@ use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\Staff;
 use App\Models\Supplier;
+use App\Services\PurchaseOrderPdfService;
 use App\Support\Keys;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -255,6 +257,7 @@ class PurchaseController extends Controller
                     'items_count' => $r->items->count(),
                 ]),
                 'print_url' => route('staff.purchases.print', $purchase->id),
+                'pdf_url' => route('staff.purchases.pdf', $purchase->id),
                 'order_url' => route('staff.purchases.order', $purchase->id),
                 'cancel_url' => route('staff.purchases.cancel', $purchase->id),
                 'update_url' => route('staff.purchases.update', $purchase->id),
@@ -419,6 +422,29 @@ class PurchaseController extends Controller
             ->findOrFail($id);
 
         return view('staff.purchases.print', compact('purchase'));
+    }
+
+    /**
+     * Ekspor Nota Pembelian (PO) sebagai dokumen PDF A4.
+     */
+    public function exportPdf(Request $request, int $id, PurchaseOrderPdfService $pdfService): Response
+    {
+        $idSppg = $this->resolveSppgId();
+
+        $purchase = Purchase::with(['supplier', 'creator', 'items.material', 'sppg'])
+            ->where('id_sppg', $idSppg)
+            ->findOrFail($id);
+
+        $pdfBinary = $pdfService->generate($purchase);
+        $safeNo = preg_replace('/[^A-Za-z0-9_\-]/', '_', $purchase->purchase_no) ?: 'PO';
+        $filename = "{$safeNo}.pdf";
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
+
+        return response($pdfBinary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "{$disposition}; filename=\"{$filename}\"",
+            'Cache-Control' => 'private, max-age=0, must-revalidate',
+        ]);
     }
 
     /**

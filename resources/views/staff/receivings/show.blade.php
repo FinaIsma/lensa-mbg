@@ -190,16 +190,55 @@
         </div>
     </div>
 
+    {{-- Card 5: Riwayat Pengajuan Koreksi --}}
+    @if (isset($correctionRequests) && $correctionRequests->isNotEmpty())
+        @php
+            $itemNamesMap = $receiving->items->mapWithKeys(fn ($it) => [$it->id => $it->material?->nama ?? 'Item #'.$it->id]);
+        @endphp
+        <div class="detail-card">
+            <h2 class="detail-card-title">Riwayat Pengajuan Koreksi</h2>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                @foreach ($correctionRequests as $cr)
+                    @php
+                        $targetLabel = $cr->target_table === 'receiving_items'
+                            ? ($itemNamesMap[$cr->target_id] ?? 'Item Penerimaan')
+                            : 'Dokumen Penerimaan';
+                    @endphp
+                    <div style="border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 16px; background-color: #F8FAFC;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px;">
+                            <strong style="color: #071E49; font-size: 13.5px;">
+                                {{ $cr->kode_pengajuan }} &bull; {{ $targetLabel }} ({{ $cr->field_label }})
+                            </strong>
+                            <span class="badge-status {{ $cr->status_badge_class }}" style="margin: 0; font-size: 11.5px;">
+                                {{ $cr->status_label }}
+                            </span>
+                        </div>
+                        <div style="font-size: 13px; color: #334155;">
+                            Perubahan: <span style="color: #DC2626;">{{ $cr->tampil_old_value }}</span> &rarr; <strong style="color: #16A34A;">{{ $cr->tampil_new_value }}</strong>
+                        </div>
+                        <div style="font-size: 12.5px; color: #64748B; margin-top: 2px;">
+                            Alasan: {{ $cr->reason }}
+                        </div>
+                        @if ($cr->review_note)
+                            <div style="font-size: 12px; color: #475569; margin-top: 4px; font-style: italic;">
+                                Catatan Reviewer: {{ $cr->review_note }}
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     {{-- Action Buttons Bar di Bawah Sesuai Mockup --}}
     <div style="display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: 10px;">
         @if ($receiving->isConfirmed())
-            <button type="button" class="btn-mockup-batal" onclick="openVoidModal()">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="15" y1="9" x2="9" y2="15"></line>
-                    <line x1="9" y1="9" x2="15" y2="15"></line>
+            <button type="button" class="btn-edit-action" onclick="openKoreksiFromShow()" style="border-color: #D97706; color: #B45309; background-color: #FFFBEB;">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                 </svg>
-                <span>Batalkan Dokumen</span>
+                <span>Ajukan Koreksi</span>
             </button>
 
             <a href="{{ route('staff.receivings.barcode-all', $receiving->id) }}" target="_blank" class="btn-mockup-cetak-all">
@@ -272,10 +311,47 @@
         </form>
     </div>
 </div>
+
+@include('staff.receivings.partials.correction-modal')
 @endsection
 
 @push('scripts')
+@php
+    $showKoreksiContext = [
+        'receiving' => [
+            'id' => $receiving->id,
+            'receiving_no' => $receiving->receiving_no,
+            'received_at' => $receiving->received_at ? $receiving->received_at->format('d-m-Y H:i') : '-',
+            'received_at_raw' => $receiving->received_at ? $receiving->received_at->format('Y-m-d\TH:i') : '',
+        ],
+        'items' => $receiving->items->map(function ($item) {
+            $lot = $item->lot;
+            $qtyRemainingOnPo = max(0, (float) ($item->purchaseItem?->qty_remaining ?? 0));
+            $lotUsedQty = $lot ? max(0, (float) $lot->initial_qty - (float) $lot->current_qty) : 0.0;
+
+            return [
+                'id' => $item->id,
+                'material_name' => $item->material?->nama ?? 'Bahan',
+                'satuan' => $item->material?->satuan ?? 'kg',
+                'qty_received' => (float) $item->qty_received,
+                'qty_max_allowed' => (float) $item->qty_received + $qtyRemainingOnPo,
+                'lot_used_qty' => $lotUsedQty,
+                'expiry_date' => $item->expiry_date_input ? \Carbon\Carbon::parse($item->expiry_date_input)->format('d - m - Y') : '-',
+                'expiry_date_raw' => $item->expiry_date_input ? \Carbon\Carbon::parse($item->expiry_date_input)->format('Y-m-d') : '',
+                'kondisi_fisik' => $item->kondisi_dilaporkan ?: 'Segar, Dingin',
+                'lot_number' => $lot?->lot_number ?? $item->lot_number_input,
+                'lot_number_input' => $item->lot_number_input ?: ($lot?->lot_number ?? ''),
+            ];
+        })->values(),
+    ];
+@endphp
 <script>
+    const showKoreksiContext = @json($showKoreksiContext);
+
+    function openKoreksiFromShow() {
+        window.openKoreksiReceivingModal(showKoreksiContext);
+    }
+
     function openVoidModal() {
         document.getElementById('voidConfirmModal').classList.add('open');
         document.body.style.overflow = 'hidden';
@@ -289,6 +365,7 @@
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
             closeVoidModal();
+            closeKoreksiReceivingModal();
         }
     });
 </script>

@@ -35,6 +35,17 @@ class CorrectionRequest extends Model
         'waste_surplus_records' => 'Waste & Surplus',
     ];
 
+    public const FIELD_LABELS = [
+        'qty_received' => 'Jumlah Diterima',
+        'expiry_date_input' => 'Tanggal Kedaluwarsa',
+        'lot_number_input' => 'Nomor Lot Kemasan',
+        'kondisi_dilaporkan' => 'Kondisi Fisik',
+        'received_at' => 'Waktu Terima',
+        'status' => 'Status',
+        'target_porsi' => 'Target Porsi',
+        'actual_porsi' => 'Porsi Aktual',
+    ];
+
     protected $fillable = [
         'id_sppg',
         'requested_by',
@@ -218,6 +229,15 @@ class CorrectionRequest extends Model
         return $this->formatNilai($this->new_value);
     }
 
+    public function getFieldLabelAttribute(): string
+    {
+        if (isset(self::FIELD_LABELS[$this->field_name])) {
+            return self::FIELD_LABELS[$this->field_name];
+        }
+
+        return ucwords(str_replace('_', ' ', (string) $this->field_name));
+    }
+
     public function getTargetDataDisplayAttribute(): string
     {
         return $this->target_data_code ?? $this->kode_pengajuan;
@@ -231,6 +251,13 @@ class CorrectionRequest extends Model
         $valTrim = trim($val);
         if (str_starts_with($valTrim, 'Rp') || str_starts_with($valTrim, 'rp')) {
             return $valTrim;
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $valTrim)) {
+            try {
+                return Carbon::parse($valTrim)->format('d-m-Y');
+            } catch (\Throwable) {
+                return $valTrim;
+            }
         }
         if (is_numeric($valTrim)) {
             $num = (float) $valTrim;

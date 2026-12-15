@@ -211,6 +211,11 @@
                                             </svg>
                                         </span>
                                     @endif
+                                    @if (!empty($pendingCorrectionReceivingIds[$item->id]))
+                                        <span class="badge-status badge-ordered" style="font-size: 11px; padding: 2px 8px;" title="Pengajuan koreksi sedang ditinjau Kepala SPPG">
+                                            Koreksi Ditinjau
+                                        </span>
+                                    @endif
                                 </div>
                             </td>
                             <td>
@@ -397,6 +402,12 @@
                 {{-- Diisi melalui AJAX --}}
             </div>
         </div>
+
+        {{-- Card 5: Riwayat Pengajuan Koreksi --}}
+        <div class="detail-card" id="detailCorrectionCard" style="display: none;">
+            <h3 class="detail-card-title">Riwayat Pengajuan Koreksi</h3>
+            <div id="detailCorrectionList" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        </div>
     </div>
 
     {{-- Footer Actions di Drawer Sesuai Mockup --}}
@@ -408,6 +419,14 @@
                 <line x1="9" y1="9" x2="15" y2="15"></line>
             </svg>
             <span>Batalkan Dokumen</span>
+        </button>
+
+        <button type="button" id="btnDrawerCorrection" class="btn-edit-action" onclick="openKoreksiFromDrawer()" style="display: none; border-color: #D97706; color: #B45309; background-color: #FFFBEB;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+            <span>Ajukan Koreksi</span>
         </button>
 
         <a id="btnDrawerPrintAll" href="#" target="_blank" class="btn-mockup-cetak-all">
@@ -654,11 +673,14 @@
         </form>
     </div>
 </div>
+
+@include('staff.receivings.partials.correction-modal')
 @endsection
 
 @push('scripts')
 <script>
     let activeReceivingId = null;
+    let activeReceivingData = null;
     let isSubmitting = false;
 
     // Center Warning Modal
@@ -787,6 +809,7 @@
 
     function populateDrawerData(data) {
         if (!data || !data.receiving) return;
+        activeReceivingData = data;
         const rcv = data.receiving;
         
         const setSafe = (id, val) => {
@@ -885,10 +908,39 @@
             }
         }
 
+        // Riwayat Pengajuan Koreksi
+        const corrCard = document.getElementById('detailCorrectionCard');
+        const corrList = document.getElementById('detailCorrectionList');
+        if (corrCard && corrList) {
+            const corrItems = data.correction_requests || [];
+            corrList.innerHTML = '';
+            if (corrItems.length > 0) {
+                corrCard.style.display = 'block';
+                corrItems.forEach(cr => {
+                    const el = document.createElement('div');
+                    el.style.cssText = 'border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 14px; background: #F8FAFC; font-size: 12.5px;';
+                    const noteHtml = cr.review_note ? `<div style="color: #475569; margin-top: 4px; font-style: italic;">Catatan: ${cr.review_note}</div>` : '';
+                    el.innerHTML = `
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
+                            <strong style="color: #071E49;">${cr.request_no} &bull; ${cr.target_label} (${cr.field_label})</strong>
+                            <span class="badge-status ${cr.status_badge_class}" style="margin: 0; font-size: 11px;">${cr.status_label}</span>
+                        </div>
+                        <div style="color: #334155;">Perubahan: <span style="color: #DC2626;">${cr.old_value}</span> &rarr; <strong style="color: #16A34A;">${cr.new_value}</strong></div>
+                        <div style="color: #64748B; margin-top: 2px;">Alasan: ${cr.reason}</div>
+                        ${noteHtml}
+                    `;
+                    corrList.appendChild(el);
+                });
+            } else {
+                corrCard.style.display = 'none';
+            }
+        }
+
         // Action Buttons in Drawer
         const btnPrintAll = document.getElementById('btnDrawerPrintAll');
         const btnVoid = document.getElementById('btnDrawerVoid');
         const btnConfirm = document.getElementById('btnDrawerConfirm');
+        const btnCorrection = document.getElementById('btnDrawerCorrection');
 
         if (btnPrintAll) {
             btnPrintAll.href = `/staff/penerimaan/${rcv.id}/barcode`;
@@ -897,20 +949,12 @@
         if (rcv.status === 'confirmed') {
             if (btnPrintAll) btnPrintAll.style.display = 'inline-flex';
             if (btnConfirm) btnConfirm.style.display = 'none';
-            if (btnVoid) {
-                btnVoid.style.display = 'inline-flex';
-                btnVoid.innerHTML = `
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="15" y1="9" x2="9" y2="15"></line>
-                        <line x1="9" y1="9" x2="15" y2="15"></line>
-                    </svg>
-                    <span>Batalkan Dokumen</span>
-                `;
-            }
+            if (btnVoid) btnVoid.style.display = 'none';
+            if (btnCorrection) btnCorrection.style.display = 'inline-flex';
         } else if (rcv.status === 'draft') {
             if (btnPrintAll) btnPrintAll.style.display = 'none';
             if (btnConfirm) btnConfirm.style.display = 'inline-flex';
+            if (btnCorrection) btnCorrection.style.display = 'none';
             if (btnVoid) {
                 btnVoid.style.display = 'inline-flex';
                 btnVoid.innerHTML = `
@@ -926,6 +970,7 @@
             if (btnPrintAll) btnPrintAll.style.display = 'none';
             if (btnConfirm) btnConfirm.style.display = 'none';
             if (btnVoid) btnVoid.style.display = 'none';
+            if (btnCorrection) btnCorrection.style.display = 'none';
         }
     }
 
@@ -1190,10 +1235,16 @@
         });
     }
 
+    function openKoreksiFromDrawer() {
+        if (!activeReceivingData) return;
+        window.openKoreksiReceivingModal(activeReceivingData);
+    }
+
     // Close on ESC
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
             closeCreateModal();
+            closeKoreksiReceivingModal();
             closeReceivingDetailDrawer();
             closeAppWarningModal();
             closeVoidModal();
